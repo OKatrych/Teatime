@@ -19,6 +19,7 @@ swift format -i -r Sources Tests Package.swift                        # format t
 
 - `SIGN_IDENTITY` overrides the ad-hoc signature.
 - On GitHub, `ci.yml` runs the tests on every pull request, with the oldest macOS and Xcode that Teatime supports. `release.yml` runs `release.sh`; never start it unasked. Its header lists the secrets it needs.
+- The user releases with `/release`. `release.sh` publishes the section of the version in `CHANGELOG.md` as the release notes. Changes outside a release don't touch that file.
 - The Homebrew cask lives in the `OKatrych/homebrew-tap` repo. `release.sh` updates its version and checksum. Its `uninstall` and `zap` depend on the bundle ID and `LidSwitch.rulePath`.
 - To run the app, open the built bundle, not `swift run Teatime`: notifications, the login item and the `teatime://` scheme need it.
 - To check a UI change, run `teatime-art screens` and look at the PNGs. It uses the fakes, so it touches no system settings.

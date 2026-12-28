@@ -1,8 +1,7 @@
 #!/bin/bash
 # Publishes the version in Resources/Info.plist: tests, builds, notarizes, creates the GitHub
-# release and updates the Homebrew cask. Arguments go to `gh release create`, for example
-# `./release.sh --notes-file notes.md`. Without any, gh asks for the release notes.
-# .github/workflows/release.yml runs this script on GitHub.
+# release and updates the Homebrew cask. The release notes are the section of that version in
+# CHANGELOG.md. .github/workflows/release.yml runs this script on GitHub.
 #
 # One-time setup, to run it on your own Mac:
 #   1. Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application
@@ -21,6 +20,11 @@ if [[ -n $(git status --porcelain) || $(git rev-parse HEAD) != $(git rev-parse o
 fi
 if gh release view "v$version" >/dev/null 2>&1; then
     echo "$version is already released. Raise CFBundleShortVersionString in Resources/Info.plist." >&2
+    exit 1
+fi
+notes=$(awk -v v="$version" '/^## /{on = ($2 "" == v); next} on' CHANGELOG.md)
+if [[ -z $notes ]]; then
+    echo "CHANGELOG.md has no text for $version." >&2
     exit 1
 fi
 # Before anything is published, so a problem here can't leave a release without its cask.
@@ -43,7 +47,7 @@ xcrun stapler staple "$app"
 spctl --assess --type execute "$app"
 pack  # Again, now with the notarization ticket inside, so the first launch works offline.
 
-gh release create "v$version" "$zip" --title "Teatime $version" --target "$(git rev-parse HEAD)" "$@"
+gh release create "v$version" "$zip" --title "Teatime $version" --target "$(git rev-parse HEAD)" --notes "$notes"
 
 sha=$(shasum -a 256 "$zip" | cut -d' ' -f1)
 sed -i '' -e "s/^  version .*/  version \"$version\"/" -e "s/^  sha256 .*/  sha256 \"$sha\"/" "$tap/Casks/teatime.rb"

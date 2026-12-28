@@ -1,5 +1,5 @@
-# Runs release.sh. To release, raise CFBundleShortVersionString in Resources/Info.plist on main,
-# then run `gh workflow run release.yml`.
+# Runs release.sh. .claude/skills/release describes the whole release. In short: on main, raise the version
+# in Resources/Info.plist and describe it in CHANGELOG.md, then run `gh workflow run release.yml`.
 #
 # One-time setup. The secrets belong to the environment "release", which only main can use:
 #   1. Export the "Developer ID Application" certificate with its key from Keychain Access as a .p12 file.
@@ -68,4 +68,4 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           GIT_SSH_COMMAND: ssh -i ${{ runner.temp }}/tap_key
-        run: ./release.sh --generate-notes
+        run: ./release.sh
