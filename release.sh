@@ -2,8 +2,9 @@
 # Publishes the version in Resources/Info.plist: tests, builds, notarizes, creates the GitHub
 # release and updates the Homebrew cask. Arguments go to `gh release create`, for example
 # `./release.sh --notes-file notes.md`. Without any, gh asks for the release notes.
+# .github/workflows/release.yml runs this script on GitHub.
 #
-# One-time setup:
+# One-time setup, to run it on your own Mac:
 #   1. Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application
 #   2. xcrun notarytool store-credentials teatime
 set -euo pipefail
@@ -25,7 +26,7 @@ fi
 # Before anything is published, so a problem here can't leave a release without its cask.
 tap=$(mktemp -d)
 trap 'rm -rf "$tap"' EXIT
-gh repo clone OKatrych/homebrew-tap "$tap" -- -q
+git clone -q git@github.com:OKatrych/homebrew-tap.git "$tap"
 
 swift test
 SIGN_IDENTITY="${SIGN_IDENTITY:-Developer ID Application}" ./build.sh
@@ -33,7 +34,11 @@ SIGN_IDENTITY="${SIGN_IDENTITY:-Developer ID Application}" ./build.sh
 # Without extended attributes, which plain `unzip` would turn into files that break the signature.
 pack() { rm -f "$zip"; ditto -c -k --norsrc --noextattr --keepParent "$app" "$zip"; }
 pack
-xcrun notarytool submit "$zip" --keychain-profile teatime --wait
+notary=(--keychain-profile teatime)
+if [[ -n ${NOTARY_KEY:-} ]]; then
+    notary=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+fi
+xcrun notarytool submit "$zip" "${notary[@]}" --wait
 xcrun stapler staple "$app"
 spctl --assess --type execute "$app"
 pack  # Again, now with the notarization ticket inside, so the first launch works offline.
