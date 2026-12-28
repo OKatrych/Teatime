@@ -77,6 +77,28 @@ import Testing
         }
     }
 
+    /// Runs the real binary. Nothing but a known name may reach the administrator prompt.
+    @Test(arguments: ["/usr/bin/true", "installpermission", "--administrator-task"])
+    func administratorTaskRefusesAnythingElse(name: String) throws {
+        final class Anchor {}
+        let binary = Bundle(for: Anchor.self).bundleURL.deletingLastPathComponent().appending(path: "Teatime")
+        #expect(try Command.run(binary.path, [AdministratorTask.argument, name]).status == 1)
+    }
+
+    /// Compiles without running, because running it would ask for a password.
+    @Test(arguments: AdministratorTask.allCases)
+    func administratorScriptsCompile(task: AdministratorTask) {
+        var error: NSDictionary?
+        #expect(NSAppleScript(source: task.source)?.compileAndReturnError(&error) == true, "\(String(describing: error))")
+    }
+
+    @Test func appleScriptLiteralsKeepTheScriptIntact() {
+        let script = LidSwitch.installScript(uid: 501)
+        var error: NSDictionary?
+        let result = NSAppleScript(source: "return " + AdministratorTask.literal(script))?.executeAndReturnError(&error)
+        #expect(result?.stringValue == script)
+    }
+
     @Test func installScriptParses() throws {
         let check = try Command.run("/bin/sh", ["-n", "-c", LidSwitch.installScript(uid: 501)])
         #expect(check.status == 0, "\(check.error)")

@@ -45,6 +45,7 @@ Safety rules live in two places: `AwakeController.begin` refuses to start a sess
 
 ### Other behavior to preserve
 
+- `AdministratorTask` shows the administrator prompt from a second copy of the app binary, handled in `main.swift` like the lid guard. It takes only fixed task names, never a script. Don't replace it with `osascript`: macOS then warns about an unverified script. The prompt is free of that warning only in a notarized build.
 - A failed `begin` leaves a session that is already running as it was. `Caffeinate.start` launches the new process before it ends the old one, so there is no gap.
 - Automatic starts (at launch, or when an external display connects) are always Light.
 - `StopReason.explanation` decides whether the user hears about a stop. Nil means no notification and no `lastStop`.

@@ -70,39 +70,9 @@ package final class LidSwitch: LidSwitching {
         """
     }
 
-    package func installPermission() async throws(LidSwitchError) -> Bool {
-        try await runAsAdministrator(
-            Self.installScript(uid: getuid()),
-            prompt: "Teatime wants permission to keep your Mac awake with the lid closed.")
-    }
-
-    package func removePermission() async throws(LidSwitchError) -> Bool {
-        try await runAsAdministrator(
-            "/bin/rm -f \(Self.rulePath)",
-            prompt: "Teatime wants to remove its lid-closed permission.")
-    }
-
-    package func restoreSleepAsAdministrator() async throws(LidSwitchError) -> Bool {
-        try await runAsAdministrator(
-            "/usr/bin/pmset -a disablesleep 0",
-            prompt: "Teatime wants to let your Mac sleep normally again.")
-    }
-
-    private func runAsAdministrator(_ script: String, prompt: String) async throws(LidSwitchError) -> Bool {
-        // The text travels as arguments, so it needs no AppleScript escaping.
-        let source = """
-            on run argv
-            do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges
-            end run
-            """
-        let output: Command.Output
-        do { output = try await Command.runInBackground("/usr/bin/osascript", ["-e", source, script, prompt]) }
-        catch { throw .failed("The administrator prompt didn't open.") }
-
-        if output.status == 0 { return true }
-        if output.error.contains("(-128)") { return false }  // The user pressed Cancel.
-        throw .failed(output.error)
-    }
+    package func installPermission() async throws(LidSwitchError) -> Bool { try await AdministratorTask.installPermission.run() }
+    package func removePermission() async throws(LidSwitchError) -> Bool { try await AdministratorTask.removePermission.run() }
+    package func restoreSleepAsAdministrator() async throws(LidSwitchError) -> Bool { try await AdministratorTask.restoreSleep.run() }
 }
 
 /// Reads flags from the kernel's power management root.
