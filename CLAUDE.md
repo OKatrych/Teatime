@@ -13,10 +13,12 @@ swift test --filter 'AwakeControllerTests/lightOnlyUsesCaffeinate'    # one test
 ./build.sh                                                            # build/Teatime.app (release, universal, ad-hoc signed)
 ./build.sh icon                                                       # redraw Resources/AppIcon.icns, then build
 swift run teatime-art screens <folder>                                # render the panel in every state to PNGs
+swift format -i -r Sources Tests Package.swift                        # format the code, rules in .swift-format
 ./release.sh                                                          # notarize and publish; never run it unasked
 ```
 
-- `SIGN_IDENTITY` overrides the ad-hoc signature. No linter is configured.
+- `SIGN_IDENTITY` overrides the ad-hoc signature.
+- On GitHub, `ci.yml` runs the tests on every pull request, with the oldest macOS and Xcode that Teatime supports. `release.yml` runs `release.sh`; never start it unasked. Its header lists the secrets it needs.
 - The Homebrew cask lives in the `OKatrych/homebrew-tap` repo. `release.sh` updates its version and checksum. Its `uninstall` and `zap` depend on the bundle ID and `LidSwitch.rulePath`.
 - To run the app, open the built bundle, not `swift run Teatime`: notifications, the login item and the `teatime://` scheme need it.
 - To check a UI change, run `teatime-art screens` and look at the PNGs. It uses the fakes, so it touches no system settings.
