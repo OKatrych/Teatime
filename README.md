@@ -19,13 +19,13 @@ The cup shows the time left. In the menu bar, an empty cup means off, a cup with
 
 ## Install
 
-You need macOS 26 or later and Xcode 26 or later.
+You need macOS 26 or later.
 
 ```sh
-./build.sh
-cp -R build/Teatime.app /Applications/
-open /Applications/Teatime.app
+brew install --cask okatrych/tap/teatime
 ```
+
+Or download the zip from [Releases](https://github.com/OKatrych/Teatime/releases/latest) and move Teatime to your Applications folder. To build it yourself, see [Development](#development).
 
 Click the cup to open the panel. Right-click it to start or stop right away. You can swap the two in Settings.
 
@@ -38,7 +38,7 @@ Closing the lid puts a Mac to sleep whatever `caffeinate` says. Only `pmset disa
 /usr/bin/pmset -a disablesleep 1
 ```
 
-To remove the rule, choose **Settings > Remove…**, or run `sudo rm /etc/sudoers.d/teatime`.
+To remove the rule, choose **Settings > Remove…**, or run `sudo rm /etc/sudoers.d/teatime`. `brew uninstall --zap teatime` removes it together with the app and its settings.
 
 macOS saves this setting to disk and it outlives the app that set it, so Teatime makes sure it gets undone:
 
@@ -65,11 +65,14 @@ Durations can be `seconds`, `minutes` or `hours`. Without a duration or mode, Te
 
 ## Development
 
+You need Xcode 26 or later.
+
 ```sh
 swift test
 ./build.sh                               # build/Teatime.app
 ./build.sh icon                          # redraw the app icon, then build
 swift run teatime-art screens <folder>   # render the panel in every state
+./release.sh                             # publish the version in Resources/Info.plist
 ```
 
 `Sources/TeatimeKit/AwakeController.swift` owns the session and every rule for starting and ending it. The files in `System` talk to macOS.
@@ -77,3 +80,7 @@ swift run teatime-art screens <folder>   # render the panel in every state
 ## Credits
 
 Inspired by [KeepingYouAwake](https://github.com/newmarcel/KeepingYouAwake) and [Sleepless](https://github.com/Aboudjem/Sleepless). Teatime shares no code with either.
+
+## License
+
+[MIT](LICENSE)

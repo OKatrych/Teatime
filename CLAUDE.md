@@ -10,12 +10,14 @@ Teatime is a macOS 26+ menu bar app (Swift 6.2, SwiftPM, no Xcode project, no de
 swift test                                                            # all tests
 swift test --filter AwakeControllerTests                              # one suite
 swift test --filter 'AwakeControllerTests/lightOnlyUsesCaffeinate'    # one test
-./build.sh                                                            # build/Teatime.app (release, ad-hoc signed)
+./build.sh                                                            # build/Teatime.app (release, universal, ad-hoc signed)
 ./build.sh icon                                                       # redraw Resources/AppIcon.icns, then build
 swift run teatime-art screens <folder>                                # render the panel in every state to PNGs
+./release.sh                                                          # notarize and publish; never run it unasked
 ```
 
 - `SIGN_IDENTITY` overrides the ad-hoc signature. No linter is configured.
+- The Homebrew cask lives in the `OKatrych/homebrew-tap` repo. `release.sh` updates its version and checksum. Its `uninstall` and `zap` depend on the bundle ID and `LidSwitch.rulePath`.
 - To run the app, open the built bundle, not `swift run Teatime`: notifications, the login item and the `teatime://` scheme need it.
 - To check a UI change, run `teatime-art screens` and look at the PNGs. It uses the fakes, so it touches no system settings.
 
