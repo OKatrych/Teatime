@@ -1,18 +1,18 @@
 # Runs release.sh. To release, raise CFBundleShortVersionString in Resources/Info.plist on main,
 # then run `gh workflow run release.yml`.
 #
-# One-time setup:
+# One-time setup. The secrets belong to the environment "release", which only main can use:
 #   1. Export the "Developer ID Application" certificate with its key from Keychain Access as a .p12 file.
-#        base64 -i certificate.p12 | gh secret set DEVELOPER_ID_CERTIFICATE
-#        gh secret set DEVELOPER_ID_PASSWORD
+#        base64 -i certificate.p12 | gh secret set -e release DEVELOPER_ID_CERTIFICATE
+#        gh secret set -e release DEVELOPER_ID_PASSWORD
 #   2. Create a team key with the Developer role in App Store Connect > Users and Access > Integrations.
-#        gh secret set NOTARY_KEY < AuthKey_<key id>.p8
-#        gh secret set NOTARY_KEY_ID
-#        gh secret set NOTARY_ISSUER
+#        gh secret set -e release NOTARY_KEY < AuthKey_<key id>.p8
+#        gh secret set -e release NOTARY_KEY_ID
+#        gh secret set -e release NOTARY_ISSUER
 #   3. Create an SSH key that can only change the Homebrew tap.
 #        ssh-keygen -t ed25519 -N '' -f tap_key
 #        gh repo deploy-key add tap_key.pub -R OKatrych/homebrew-tap --title Teatime --allow-write
-#        gh secret set TAP_DEPLOY_KEY < tap_key
+#        gh secret set -e release TAP_DEPLOY_KEY < tap_key
 #   Then delete the three key files.
 name: Release
 
@@ -27,6 +27,7 @@ jobs:
   release:
     # Homebrew can't download from a private repository, and there macOS minutes cost money.
     if: ${{ !github.event.repository.private }}
+    environment: release
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

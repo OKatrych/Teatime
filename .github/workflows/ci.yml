@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  test:  # The rules for main on GitHub require this name.
     # A private repository pays for macOS minutes. A public one doesn't.
     if: ${{ !github.event.repository.private }}
     # The oldest macOS and Xcode that Teatime supports.
