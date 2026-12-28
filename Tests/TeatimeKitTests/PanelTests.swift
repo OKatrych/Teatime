@@ -264,10 +264,15 @@ extension PanelTests {
 
     /// Waits until the button takes clicks. It doesn't right after the panel has changed.
     private func pointToClick(_ label: String, offset: CGVector = .zero) async throws -> CGPoint {
-        let frame = try await waitFor(label).accessibilityFrame()
+        let button = try await waitFor(label)
         let window = try #require(window)
-        let point = window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy))
-        try await expect { window.contentView?.hitTest(point) is PanelButton }
+        // Looked up each time, because the button's place in the window changes while the window grows.
+        var point: CGPoint {
+            let frame = button.accessibilityFrame()
+            return window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy))
+        }
+        var hit: NSView? { window.contentView?.hitTest(point) }
+        try await expect("\(label): \(point) in \(window.frame) hits \(String(describing: hit))") { hit is PanelButton }
         return point
     }
 
@@ -315,10 +320,12 @@ extension PanelTests {
         }
     }
 
-    private func expect(_ location: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {
+    private func expect(
+        _ details: @autoclosure () -> String = "", _ location: SourceLocation = #_sourceLocation, _ condition: () -> Bool
+    ) async throws {
         let deadline = Date.now + 3
         while !condition(), Date.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(condition(), sourceLocation: location)
+        #expect(condition(), "\(details())", sourceLocation: location)
     }
 
     /// Waits until the element is there and has stopped moving.
