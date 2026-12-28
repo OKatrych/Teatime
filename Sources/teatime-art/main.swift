@@ -57,14 +57,14 @@ func capture(_ view: NSView, scale: CGFloat) -> NSBitmapImageRep {
 }
 
 func renderScreens(to folder: URL) throws {
-    func scene(_ name: String, dark: Bool, page: PanelView.Page = .main, hasPermission: Bool = true,
+    func scene(_ name: String, dark: Bool, page: PanelView.Page = .main, lid: FakeLid = FakeLid(),
                power: PowerState = PowerState(onBattery: true, batteryLevel: 84),
                setUp: (AwakeController, Preferences) -> Void = { _, _ in }) throws {
         let suite = "teatime-art"
         UserDefaults().removePersistentDomain(forName: suite)
         let preferences = Preferences(UserDefaults(suiteName: suite)!)
         let controller = AwakeController(preferences: preferences, blocker: FakeBlocker(),
-                                         lid: FakeLid(isPermissionInstalled: hasPermission),
+                                         lid: lid,
                                          lidGuard: FakeGuard(), power: power)
         setUp(controller, preferences)
         let view = PanelView(controller: controller, preferences: preferences, loginItem: FakeLoginItem(), page: page)
@@ -74,17 +74,31 @@ func renderScreens(to folder: URL) throws {
 
     for dark in [false, true] {
         try scene("off", dark: dark)
-        try scene("light", dark: dark) { controller, preferences in
-            preferences.minutes = 120
-            controller.start(.minutes(120), brew: .light)
+        try scene("running", dark: dark) { controller, _ in controller.start(.minutes(120), brew: .light) }
+        try scene("no-limit", dark: dark) { controller, _ in controller.start(.indefinite, brew: .light) }
+        try scene("lid-closed", dark: dark) { controller, preferences in
+            preferences.letsDisplaySleep = true
+            controller.start(.minutes(300), brew: .strong)
         }
-        try scene("strong", dark: dark) { controller, preferences in
-            preferences.brew = .strong
-            controller.start(.indefinite, brew: .strong)
+        try scene("stopped", dark: dark) { controller, _ in
+            controller.start(.minutes(60), brew: .light)
+            controller.stop(.lowBattery(20))
         }
-        try scene("permission", dark: dark, hasPermission: false) { controller, preferences in
-            preferences.brew = .strong
+        try scene("permission", dark: dark, lid: FakeLid(isPermissionInstalled: false)) { controller, _ in controller.select(.strong) }
+        try scene("battery-too-low", dark: dark, power: PowerState(onBattery: true, batteryLevel: 12)) { controller, _ in
             controller.start(.minutes(60), brew: .strong)
+        }
+        try scene("too-hot", dark: dark, power: PowerState(isOverheating: true)) { controller, _ in
+            controller.start(.minutes(60), brew: .strong)
+        }
+        let otherApp = FakeLid()
+        otherApp.isSleepDisabled = true
+        try scene("another-app", dark: dark, lid: otherApp)
+        let broken = FakeLid()
+        try scene("sleep-still-off", dark: dark, lid: broken) { controller, _ in
+            controller.start(.minutes(60), brew: .strong)
+            broken.isBroken = true
+            controller.stop(.user)
         }
         try scene("settings", dark: dark, page: .settings)
     }

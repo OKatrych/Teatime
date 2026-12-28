@@ -53,20 +53,19 @@ package nonisolated enum StopReason: Equatable, Sendable {
     case lowPowerMode
     case overheating
     case displayDisconnected
-    case userSwitched
     /// `caffeinate` died, or something else turned lid sleep back on.
     case interrupted
 
     /// Why the session ended, or nil when the user did it and already knows.
     package var explanation: String? {
         switch self {
-        case .user, .quit, .userSwitched: nil
+        case .user, .quit: nil
         case .timerEnded: "The timer ended"
-        case .lowBattery(let level): "Battery reached \(level)%"
+        case .lowBattery(let level): "The battery reached \(level)%"
         case .lowPowerMode: "Low Power Mode turned on"
         case .overheating: "Your Mac got too hot"
-        case .displayDisconnected: "The external display was disconnected"
-        case .interrupted: "Another process interrupted Teatime"
+        case .displayDisconnected: "The display was disconnected"
+        case .interrupted: "Another app interrupted Teatime"
         }
     }
 }

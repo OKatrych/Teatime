@@ -88,99 +88,137 @@ import Testing
         #expect(StatusItemController.timeLeft(until: end, now: next) != text)
     }
 
-    @Test func everyPageFitsThePanel() async throws {
+    @Test func everyStateFitsThePanel() async throws {
         try await openPanel()
         try await expectFit()
-        try await click("Settings")
-        try await waitFor("Back")
+        try await openSettings()
         try await expectFit()
         try await click("Back")
-        try await waitFor("Settings")
+        try await waitFor("Settings and Quit")
+        for steep in [Steep.minutes(60), .indefinite] {
+            controller.start(steep, brew: .light)
+            try await waitFor("Let It Sleep")
+            try await expectFit()
+        }
+        lid.isBroken = true
+        controller.start(.indefinite, brew: .strong)
+        try await waitFor("Try Again")
         try await expectFit()
     }
 
     @Test(arguments: [CGVector(dx: -11, dy: 0), CGVector(dx: 11, dy: 0), CGVector(dx: 0, dy: -11), CGVector(dx: 0, dy: 11)])
     func roundButtonsReactInTheWholeCircle(offset: CGVector) async throws {
         try await openPanel()
-        try await click("Settings", offset: offset)
-        try await waitFor("Back")
+        // Not a click, because an open menu reads the event queue. See failOnEarlyExit.
+        _ = try await pointToClick("Settings and Quit", offset: offset)
+        try await openSettings()
         try await click("Back", offset: offset)
-        try await waitFor("Settings")
+        try await waitFor("Settings and Quit")
     }
 
-    @Test func aPresetStartsASessionAndTheMainButtonEndsIt() async throws {
+    @Test func aTimeStartsASessionThatCanBeExtendedAndEnded() async throws {
         try await openPanel()
         try await click("Keep awake for 15 minutes")
         try await expect { self.blocker.isRunning }
         #expect(preferences.minutes == 15)
+        let end = try #require(controller.session?.endsAt)
+        try await click("Add 30 minutes")
+        #expect(controller.session?.endsAt == end.addingTimeInterval(1800))
         try await click("Let It Sleep")
-        try await expect { self.controller.session == nil }
+        #expect(controller.session == nil)
         #expect(!blocker.isRunning)
     }
 
-    @Test func theCupStartsAndStopsAndOnlyMovesInBetween() async throws {
+    @Test func aDoubleClickDoesNotStopWhatItStarted() async throws {
+        try await openPanel()
+        let start = try await pointToClick("Keep awake until the set time")
+        try click(at: start)
+        try await expect { self.elements().contains { Self.label($0) == "Let It Sleep" } }
+        try click(at: start)
+        #expect(controller.session != nil)
+        // The two buttons really are in the same place.
+        try await expect { (self.window?.contentView?.hitTest(start) as? NSButton)?.title == "Let It Sleep" }
+    }
+
+    @Test func theCupOnlyMovesWhileASessionRuns() async throws {
         try await openPanel()
         let tea = try #require(window?.contentView.flatMap { Self.find(TeacupView.self, in: $0) })
-        let center = tea.convert(CGPoint(x: tea.bounds.midX, y: tea.bounds.midY), to: nil)
         #expect(!tea.isMoving)
-        try click(at: center)
-        #expect(controller.session != nil)
+        try await click("Keep awake until you stop it")
         try await expect { tea.isMoving == !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-        try click(at: center)
-        #expect(controller.session == nil)
+        try await click("Let It Sleep")
         try await expect { !tea.isMoving }
     }
 
-    @Test func strongAsksForPermissionAndThenStarts() async throws {
+    @Test func theLidSwitchAsksForPermission() async throws {
         lid.isPermissionInstalled = false
         try await openPanel()
-        try await click("Strong, Even with the lid closed")
-        try await waitFor("Allow…")
-        #expect(preferences.brew == .strong)
-        try await expectFit()
-        try await click("Keep Awake for 1 hour")
+        try await flip("Also with the lid closed")
         try await waitFor("Allow…")
         try await expectFit()
-        #expect(controller.session == nil)
+        try await click("Not Now")
+        try await waitFor("Also with the lid closed")
+        #expect(preferences.brew == .light)
+        try await flip("Also with the lid closed")
         try await click("Allow…")
-        try await expect { self.controller.session?.brew == .strong }
+        try await expect { self.lid.isPermissionInstalled }
+        #expect(controller.session == nil && preferences.brew == .strong)
+        try await click("Keep awake for 1 hour")
+        #expect(controller.session?.brew == .strong)
         #expect(lid.isSleepDisabled)
-        try await expectFit()
+    }
+
+    @Test func anotherAppsSettingCanBeIgnoredOrUndone() async throws {
+        lid.isSleepDisabled = true
+        try await openPanel()
+        try await click("Not Now")
+        try await waitFor("Keep awake for 1 hour")
+        #expect(lid.isSleepDisabled)
+        panel.close()
+        try await Task.sleep(for: .milliseconds(250))  // See PanelController.toggle.
+        try await openPanel()
+        try await click("Turn Sleep On")
+        try await waitFor("Keep awake for 1 hour")
+        #expect(!lid.isSleepDisabled)
     }
 
     @Test func theKeyboardWorks() async throws {
         try await openPanel()
         try press("\r", code: 36)
         try await expect { self.controller.session != nil }
-        try await click("Settings")
-        try await waitFor("Back")
+        // The highlighted time, and not the one in the time field.
+        #expect(abs(try #require(controller.session?.endsAt).timeIntervalSinceNow - 3600) < 2)
+        try await openSettings()
         try press("[", code: 33, .command)
         try await waitFor("Let It Sleep")
+        try press("\r", code: 36)
+        try await expect { self.controller.session == nil }
         try press("\u{1b}", code: 53)
         try await expect { self.window == nil }
-        #expect(controller.session != nil)
+    }
+
+    @Test func returnInTheTimeFieldStartsUntilThatTime() async throws {
+        try await openPanel()
+        let field = try #require(window?.contentView.flatMap { Self.find(NSDatePicker.self, in: $0) })
+        #expect(try #require(window).makeFirstResponder(field))
+        try press("\r", code: 36)
+        #expect(controller.session?.endsAt == field.dateValue)
     }
 
     @Test func eachSwitchChangesItsOwnPreference() async throws {
         let switches: [(String, KeyPath<Preferences, Bool>)] = [
-            ("Keep awake when Teatime opens", \.startsOnLaunch),
-            ("Keep awake with an external display", \.startsWithExternalDisplay),
-            ("When Low Power Mode turns on", \.stopsInLowPowerMode),
-            ("Pause when switching users", \.pausesOnUserSwitch),
-            ("Let the display sleep", \.letsDisplaySleep),
+            ("Let the screen turn off", \.letsDisplaySleep),
+            ("Turn on when you connect a display", \.startsWithExternalDisplay),
             ("Show time left in the menu bar", \.showsTimeInMenuBar),
             ("Click the icon to start and stop", \.clickToggles),
         ]
         try await openPanel()
-        try await click("Settings")
-        for (label, preference) in switches {
+        for (index, (label, _)) in switches.enumerated() {
+            if index == 1 { try await openSettings() }
             let before = switches.map { preferences[keyPath: $0.1] }
-            // Not a click, because a switch reads the event queue. See failOnEarlyExit.
-            let toggle = try #require(try await waitFor(label) as? NSSwitch)
-            toggle.state = toggle.state == .on ? .off : .on
-            toggle.sendAction(toggle.action, to: toggle.target)
-            try await expect { self.preferences[keyPath: preference] != before[switches.firstIndex { $0.0 == label }!] }
-            #expect(zip(before, switches).filter { $0 != preferences[keyPath: $1.1] }.count == 1, "\(label)")
+            try await flip(label)
+            let changed = switches.indices.filter { preferences[keyPath: switches[$0].1] != before[$0] }
+            #expect(changed == [index], "\(label)")
         }
     }
 }
@@ -202,15 +240,33 @@ extension PanelTests {
 
     private func openPanel() async throws {
         clickIcon()
-        try await waitFor("Settings")
+        try await waitFor("Settings and Quit")
+    }
+
+    private func openSettings() async throws {
+        try press(",", code: 43, .command)
+        try await waitFor("Back")
+    }
+
+    /// Not a click, because a switch reads the event queue. See failOnEarlyExit.
+    private func flip(_ label: String) async throws {
+        let toggle = try #require(try await waitFor(label) as? NSSwitch)
+        toggle.state = toggle.state == .on ? .off : .on
+        toggle.sendAction(toggle.action, to: toggle.target)
     }
 
     /// Mouse events go straight to the window and not through the event queue. See failOnEarlyExit.
     private func click(_ label: String, offset: CGVector = .zero) async throws {
-        let element = try await waitFor(label)
+        try click(at: try await pointToClick(label, offset: offset))
+    }
+
+    /// Waits until the button takes clicks. It doesn't right after the panel has changed.
+    private func pointToClick(_ label: String, offset: CGVector = .zero) async throws -> CGPoint {
+        let frame = try await waitFor(label).accessibilityFrame()
         let window = try #require(window)
-        let frame = element.accessibilityFrame()
-        try click(at: window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy)))
+        let point = window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy))
+        try await expect { window.contentView?.hitTest(point) is PanelButton }
+        return point
     }
 
     private func click(at point: CGPoint) throws {
@@ -226,6 +282,11 @@ extension PanelTests {
         view as? T ?? view.subviews.lazy.compactMap { find(type, in: $0) }.first
     }
 
+    private static func controls(in view: NSView) -> [NSView] {
+        if view.isHidden { return [] }
+        return view is PanelButton || view is NSSwitch || view is NSDatePicker ? [view] : view.subviews.flatMap(controls)
+    }
+
     private func press(_ key: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) throws {
         let window = try #require(window)
         let event = try #require(NSEvent.keyEvent(
@@ -235,13 +296,18 @@ extension PanelTests {
         if modifiers.isEmpty { window.sendEvent(event) } else { #expect(window.performKeyEquivalent(with: event)) }
     }
 
-    /// The content is exactly as large as the window, so nothing is cut off.
+    /// The content is exactly as large as the window, so nothing is cut off, and no control covers another.
     private func expectFit(_ location: SourceLocation = #_sourceLocation) async throws {
         try await Task.sleep(for: .milliseconds(400))  // Page changes are animated.
         let window = try #require(window)
         let page = try #require(window.contentView.flatMap { Self.find(PageView.self, in: $0) })
         #expect(page.frame.size == window.frame.size, sourceLocation: location)
         #expect(page.fittingSize.height == window.frame.height, sourceLocation: location)
+        let frames = Self.controls(in: page).map { $0.convert($0.bounds, to: page) }
+        for (index, frame) in frames.enumerated() {
+            #expect(page.bounds.contains(frame), sourceLocation: location)
+            #expect(!frames[..<index].contains { $0.intersects(frame) }, sourceLocation: location)
+        }
     }
 
     private func expect(_ location: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {

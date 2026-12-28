@@ -7,12 +7,12 @@ import AppKit
 package final class TeacupView: NSView {
     package static let size = CGSize(width: 170, height: 126)
 
-    var onClick: () -> Void = {}
     private(set) var isMoving = false
     private let isAnimated: Bool
     private var level = 0.0
     private var isStrong = false
 
+    private let scene = CALayer()
     private let glow = CAGradientLayer()
     private let steam = CAGradientLayer()
     private let strands = (0..<4).map { _ in CAShapeLayer() }
@@ -41,8 +41,14 @@ package final class TeacupView: NSView {
     package override var isFlipped: Bool { true }
     package override var intrinsicContentSize: NSSize { Self.size }
 
-    package override func mouseUp(with event: NSEvent) {
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { onClick() }
+    /// Moves and scales the drawing inside the view.
+    func place(_ transform: CGAffineTransform) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(!isAnimated || window == nil)
+        CATransaction.setAnimationDuration(0.5)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: 0.3, 1.15, 0.5, 1))
+        scene.setAffineTransform(transform)
+        CATransaction.commit()
     }
 
     /// 0 is empty, 1 is full.
@@ -200,7 +206,10 @@ package final class TeacupView: NSView {
         lid.sublayers = [dome, rim]
 
         let layers = [glow, steam, saucer, handle, glass, tea, edge, highlight, lid]
-        for sublayer in layers { layer?.addSublayer(sublayer) }
+        scene.anchorPoint = .zero
+        scene.bounds = bounds
+        scene.sublayers = layers
+        layer?.addSublayer(scene)
         // The highest scale of any Mac display.
         for layer in layers + strands + [bowl, backWave, front, frontWave, dome, domeShape, rim] { layer.contentsScale = 2 }
         updateInk()

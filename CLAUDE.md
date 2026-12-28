@@ -23,7 +23,7 @@ swift run teatime-art screens <folder>                                # render t
 
 ## Vocabulary
 
-`Brew` is the mode (`light` or `strong`), `Steep` is the duration, and `Session` is one running period of staying awake.
+`Brew` is the mode (`light` or `strong`), `Steep` is the duration, and `Session` is one running period of staying awake. The names Light and Strong exist only in the code and in `teatime://` links. The panel has a switch instead, "Also with the lid closed".
 
 ## Architecture
 
@@ -47,11 +47,13 @@ Safety rules live in two places: `AwakeController.begin` refuses to start a sess
 
 - `AdministratorTask` shows the administrator prompt from a second copy of the app binary, handled in `main.swift` like the lid guard. It takes only fixed task names, never a script. Don't replace it with `osascript`: macOS then warns about an unverified script. The prompt is free of that warning only in a notarized build.
 - A failed `begin` leaves a session that is already running as it was. `Caffeinate.start` launches the new process before it ends the old one, so there is no gap.
-- Automatic starts (at launch, or when an external display connects) are always Light.
+- Automatic starts (when an external display connects) are always Light.
+- The main page has one fixed height, and its sections are pinned instead of stacked, so the switches never move. After a change of section it ignores clicks for a moment: "Start" and "Let It Sleep" are in the same place, and a double-click would undo itself.
 - `StopReason.explanation` decides whether the user hears about a stop. Nil means no notification and no `lastStop`.
 
 ## Conventions
 
+- Texts in the UI are easy to understand and have one meaning. The explanation under a switch stays the same whether it is on or off.
 - Every target defaults to `MainActor` isolation. Plain model types are marked `nonisolated`, and callbacks that arrive on the main queue use `MainActor.assumeIsolated`.
 - Symbols shared between targets are `package`, not `public`.
 - A new setting in `Preferences` needs a property with a `didSet` that saves it and a line in `init` that loads it. Defaults other than false or zero go in `register(defaults:)`.

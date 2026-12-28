@@ -26,11 +26,8 @@ package final class AppDelegate: NSObject, NSApplicationDelegate {
 
         observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { $0.displaysChanged() }
         let workspace = NSWorkspace.shared.notificationCenter
-        observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.controller.userSwitched(isActive: false) }
-        observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.controller.userSwitched(isActive: true) }
         observe(workspace, NSWorkspace.didWakeNotification) { $0.controller.refresh() }
 
-        if preferences.startsOnLaunch { controller.startOnLaunch() }
         displaysChanged()
         if preferences.isFirstLaunch() || controller.isSleepDisabledElsewhere {
             // Give the menu bar a moment to place the icon.

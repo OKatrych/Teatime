@@ -1,24 +1,24 @@
 import AppKit
 
-extension Brew {
-    var name: String { self == .light ? "Light" : "Strong" }
-    var summary: String { self == .light ? "While the lid is open" : "Even with the lid closed" }
-
-    /// Dark enough for white text.
-    var accent: NSColor {
-        self == .light ? NSColor(srgbRed: 0.72, green: 0.38, blue: 0.05, alpha: 1) : NSColor(srgbRed: 0.58, green: 0.20, blue: 0.12, alpha: 1)
-    }
-}
-
 extension NSColor {
     /// A faint label color. It only fits the current appearance, so ask for it again on every draw.
     static func ink(_ opacity: Double) -> NSColor { .labelColor.withAlphaComponent(0.85 * opacity) }
+
+    /// For small text. The system's secondary color is too faint for that in light mode.
+    static let dim = adaptive(light: NSColor(white: 0, alpha: 0.6), dark: NSColor(white: 1, alpha: 0.6))
+    /// Dark enough for white text.
+    static let amber = NSColor(srgbRed: 0.66, green: 0.34, blue: 0.04, alpha: 1)
+    static let amberSymbol = adaptive(light: amber, dark: NSColor(srgbRed: 0.90, green: 0.60, blue: 0.18, alpha: 1))
+
+    private static func adaptive(light: NSColor, dark: NSColor) -> NSColor {
+        NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }
+    }
 }
 
 extension NSFont {
     static func body(_ weight: Weight = .regular) -> NSFont { .systemFont(ofSize: 13, weight: weight) }
-    static func callout(_ weight: Weight = .regular) -> NSFont { .systemFont(ofSize: 12, weight: weight) }
-    static func caption(_ weight: Weight = .regular) -> NSFont { .systemFont(ofSize: 10, weight: weight) }
+    static func title(_ size: CGFloat = 17) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .semibold) }
+    static let caption = NSFont.systemFont(ofSize: 11)
 }
 
 extension NSControl {
@@ -70,26 +70,68 @@ final class Card: NSStackView {
     }
 }
 
+func separator(width: CGFloat) -> NSView {
+    let line = NSBox()
+    line.boxType = .separator
+    line.widthAnchor.constraint(equalToConstant: width).isActive = true
+    return line
+}
+
+/// A title, a line that explains it, and a switch.
+final class SwitchRow: NSStackView {
+    private let toggle = NSSwitch()
+    private let detail: NSTextField
+    private let onChange: (Bool) -> Void
+
+    init(_ title: String, _ explanation: String = "", width: CGFloat, onChange: @escaping (Bool) -> Void) {
+        self.onChange = onChange
+        detail = label(explanation, .caption, .dim, width: width - 46)
+        super.init(frame: .zero)
+        let text = stack(.vertical, spacing: 1, [label(title), detail])
+        text.alignment = .leading
+        distribution = .equalSpacing
+        for view in [text, toggle] { addArrangedSubview(view) }
+        toggle.controlSize = .mini
+        toggle.spoken.setAccessibilityLabel(title)
+        toggle.target = self
+        toggle.action = #selector(changed)
+        heightAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+        heightAnchor.constraint(greaterThanOrEqualTo: text.heightAnchor, constant: 14).isActive = true
+        widthAnchor.constraint(equalToConstant: width).isActive = true
+        explain(explanation)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ isOn: Bool) { toggle.state = isOn ? .on : .off }
+
+    func explain(_ explanation: String) {
+        detail.stringValue = explanation
+        detail.isHidden = explanation.isEmpty
+        toggle.spoken.setAccessibilityHelp(explanation)
+    }
+
+    @objc private func changed() { onChange(toggle.state == .on) }
+}
+
 /// Handles the mouse with plain events. NSButton's own way is a loop that reads the event queue,
 /// and that would end the tests.
-class PanelButton: NSButton {
-    enum Look { case icon, plain, chip, primary, tile }
-
-    /// Fills a selected chip or tile, and the main button if it has one.
-    var tint: NSColor? { didSet { restyle() } }
-    var isSelected = false { didSet { restyle() } }
+final class PanelButton: NSButton {
+    enum Look { case icon, chip, tile, pill }
+    enum Fill { case faint, accent, ink }
 
     private let look: Look
+    private let fill: Fill
     private let onClick: () -> Void
     private var isHovered = false { didSet { needsDisplay = true } }
     private var isPressed = false { didSet { alphaValue = isPressed ? 0.7 : 1 } }
 
-    init(_ look: Look, _ title: String = "", symbol: String? = nil, tint: NSColor? = nil, isSelected: Bool = false,
+    /// The hint says more than the title. It is the tooltip and what VoiceOver reads.
+    init(_ look: Look, _ title: String = "", symbol: String? = nil, fill: Fill = .faint, hint: String? = nil,
          onClick: @escaping () -> Void) {
         self.look = look
+        self.fill = fill
         self.onClick = onClick
-        self.tint = tint
-        self.isSelected = isSelected
         super.init(frame: .zero)
         self.title = title
         isBordered = false
@@ -98,63 +140,42 @@ class PanelButton: NSButton {
         if let symbol {
             image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             imagePosition = .imageOnly
-            spoken.setAccessibilityLabel(title)
-            toolTip = title
         }
-        let height: CGFloat? = switch look {
+        if let hint {
+            spoken.setAccessibilityLabel(hint)
+            toolTip = hint
+        }
+        font = look == .icon ? .systemFont(ofSize: 14, weight: .medium) : .body(.semibold)
+        contentTintColor = switch fill {
+        case .faint: look == .icon ? .dim : .labelColor
+        case .accent: .white
+        case .ink: .windowBackgroundColor
+        }
+        let height: CGFloat = switch look {
         case .icon, .chip: 28
-        case .primary: 38
-        case .tile: 56
-        case .plain: nil
+        case .tile: 44
+        case .pill: 40
         }
-        if let height { heightAnchor.constraint(equalToConstant: height).isActive = true }
+        heightAnchor.constraint(equalToConstant: height).isActive = true
         if look == .icon { widthAnchor.constraint(equalToConstant: 28).isActive = true }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
-        restyle()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func restyle() {
-        font = switch look {
-        case .icon: .systemFont(ofSize: 14, weight: .medium)
-        case .plain: .callout()
-        case .chip: .callout(isSelected ? .semibold : .regular)
-        case .primary, .tile: .body(.semibold)
-        }
-        contentTintColor = switch look {
-        case .icon, .plain: .secondaryLabelColor
-        case .chip: isSelected ? .white : .labelColor
-        case .primary: tint == nil ? .labelColor : .white
-        case .tile: .labelColor
-        }
-        spoken.setAccessibilitySelected(isSelected)
-        needsDisplay = true
-    }
-
     private var outline: NSBezierPath {
-        let radius = look == .tile ? 14 : bounds.height / 2
+        let radius = look == .tile ? 12 : bounds.height / 2
         return NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let fill: NSColor? = switch look {
-        case .icon: isHovered ? .ink(0.1) : nil
-        case .plain: nil
-        case .chip: isSelected ? tint : .ink(isHovered ? 0.14 : 0.07)
-        case .primary: tint ?? .ink(0.1)
-        case .tile: isSelected ? tint?.withAlphaComponent(0.16) : .ink(isHovered ? 0.1 : 0.05)
+        let color: NSColor = switch fill {
+        case .faint: .ink(look == .icon ? (isHovered ? 0.1 : 0) : (isHovered ? 0.15 : 0.09))
+        case .accent: .amber
+        case .ink: .labelColor
         }
-        if let fill {
-            fill.setFill()
-            outline.fill()
-        }
-        if look == .tile, isSelected, let tint {
-            tint.withAlphaComponent(0.8).setStroke()
-            let border = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: 13.25, yRadius: 13.25)
-            border.lineWidth = 1.5
-            border.stroke()
-        }
+        color.setFill()
+        outline.fill()
         super.draw(dirtyRect)
     }
 

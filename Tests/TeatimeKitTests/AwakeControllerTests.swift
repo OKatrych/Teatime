@@ -69,6 +69,35 @@ import Testing
         #expect(!lid.isSleepDisabled)
     }
 
+    @Test func extendingMovesTheEndAndRefillsTheCup() {
+        let controller = makeController()
+        controller.start(.minutes(60), brew: .light)
+        clock.now += 1800
+        controller.extend(byMinutes: 30)
+        let end = clock.now.addingTimeInterval(3600)
+        #expect(controller.session?.endsAt == end && blocker.end == end)
+        #expect(controller.session?.fractionLeft(at: clock.now) == 2.0 / 3)
+    }
+
+    @Test func extendingNeedsAnEndToMove() {
+        let controller = makeController()
+        controller.extend(byMinutes: 30)
+        #expect(controller.session == nil)
+        controller.start(.indefinite, brew: .light)
+        controller.extend(byMinutes: 30)
+        #expect(controller.session?.endsAt == nil)
+    }
+
+    @Test func aFailedExtensionKeepsTheOldEnd() {
+        let controller = makeController()
+        controller.start(.minutes(60), brew: .strong)
+        let end = controller.session?.endsAt
+        blocker.error = CocoaError(.fileNoSuchFile)
+        controller.extend(byMinutes: 30)
+        #expect(controller.session?.endsAt == end)
+        #expect(lid.isSleepDisabled && lidGuard.isArmed)
+    }
+
     @Test func pastEndTimeIsRejected() {
         let controller = makeController()
         #expect(!controller.start(.until(clock.now), brew: .light))
@@ -139,6 +168,15 @@ import Testing
         await controller.allowStrong()
         #expect(controller.problem == nil && controller.session == nil && !lid.isSleepDisabled)
         #expect(lid.isPermissionInstalled && preferences.brew == .strong)
+    }
+
+    @Test func removingThePermissionTurnsStrongOff() async {
+        preferences.brew = .strong
+        let controller = makeController()
+        controller.start(.indefinite, brew: .strong)
+        await controller.removePermission()
+        #expect(controller.session == nil && !lid.isSleepDisabled)
+        #expect(preferences.brew == .light)
     }
 
     @Test func pickingStrongAgainKeepsTheWaitingSession() async {
@@ -300,8 +338,6 @@ import Testing
         #expect(controller.session?.brew == .light)
         controller.externalDisplayChanged(isConnected: false)
         #expect(controller.lastStop == .displayDisconnected)
-        controller.startOnLaunch()
-        #expect(controller.session?.brew == .light)
     }
 
     @Test func disconnectingADisplayKeepsAManualSession() {
@@ -319,22 +355,6 @@ import Testing
         controller.externalDisplayChanged(isConnected: true)
         controller.stop(.user)
         controller.externalDisplayChanged(isConnected: true)  // For example, a resolution change.
-        #expect(controller.session == nil)
-    }
-
-    @Test func userSwitchPausesAndResumesWithTheSameDeadline() {
-        preferences.pausesOnUserSwitch = true
-        let controller = makeController()
-        controller.start(.minutes(60), brew: .light)
-        let end = controller.session?.endsAt
-        controller.userSwitched(isActive: false)
-        #expect(!blocker.isRunning)
-        clock.now += 600
-        controller.userSwitched(isActive: true)
-        #expect(controller.session?.endsAt == end)
-        controller.userSwitched(isActive: false)
-        clock.now += 3600
-        controller.userSwitched(isActive: true)
         #expect(controller.session == nil)
     }
 }

@@ -63,6 +63,8 @@ package final class PanelController: NSObject, NSWindowDelegate {
         panel.onCancel = { [weak self] in self?.close() }
         self.panel = panel
         panel.makeKeyAndOrderFront(nil)
+        // Otherwise the time field takes the focus, and with it the Return key.
+        panel.makeFirstResponder(nil)
 
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             self?.closeUnlessBusy()

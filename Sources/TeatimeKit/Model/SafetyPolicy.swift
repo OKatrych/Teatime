@@ -30,14 +30,13 @@ package nonisolated enum SafetyPolicy {
         _ session: Session,
         was old: PowerState,
         now new: PowerState,
-        batteryLimit: Int,
-        stopsInLowPowerMode: Bool
+        batteryLimit: Int
     ) -> StopReason? {
         if session.brew == .strong, new.isOverheating { return .overheating }
         if new.isAtOrBelow(batteryLimit), session.brew == .strong || !session.ignoresBatteryLimit {
             return .lowBattery(new.batteryLevel ?? batteryLimit)
         }
-        if stopsInLowPowerMode, new.onBattery, new.lowPowerMode, !old.lowPowerMode {
+        if new.onBattery, new.lowPowerMode, !old.lowPowerMode {
             return .lowPowerMode
         }
         return nil

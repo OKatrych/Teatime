@@ -58,9 +58,9 @@ final class StatusItemController {
         }
 
         let status = switch session?.brew {
-        case nil: "Teatime: off"
-        case .light: "Teatime: awake while the lid is open"
-        case .strong: "Teatime: awake even with the lid closed"
+        case nil: "Teatime is off"
+        case .light: "Teatime is on"
+        case .strong: "Teatime is on, also with the lid closed"
         }
         button.toolTip = status
         button.setAccessibilityLabel(status)
@@ -92,7 +92,7 @@ final class StatusItemController {
     }
 
     /// Rounds up, so the last minute reads "1m" and not "0m".
-    private nonisolated static func minutesLeft(until end: Date, now: Date) -> Int {
+    nonisolated static func minutesLeft(until end: Date, now: Date) -> Int {
         max(Int((end.timeIntervalSince(now) / 60).rounded(.up)), 0)
     }
 }

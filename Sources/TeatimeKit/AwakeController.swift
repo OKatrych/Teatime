@@ -26,7 +26,6 @@ package final class AwakeController {
     @ObservationIgnored private var holdsLid = false
     @ObservationIgnored private var areDisplaysHidden = false
     @ObservationIgnored private var hasExternalDisplay = false
-    @ObservationIgnored private var pausedSession: Session?
     /// The strong session that is waiting for permission.
     @ObservationIgnored private var pendingSteep: Steep?
 
@@ -82,6 +81,13 @@ package final class AwakeController {
         if !begin(next), problem == .needsPermission {
             pendingSteep = next.endsAt.map(Steep.until) ?? .indefinite
         }
+    }
+
+    /// Moves the end of a running session.
+    package func extend(byMinutes minutes: Int) {
+        guard var next = session, let end = next.endsAt else { return }
+        next.endsAt = end.addingTimeInterval(TimeInterval(minutes) * 60)
+        _ = begin(next)
     }
 
     package func toggle() {
@@ -260,14 +266,16 @@ package final class AwakeController {
             problem = nil
             guard let steep = pendingSteep else { return }
             if !start(steep, brew: .strong), problem == .needsPermission {
-                problem = .failed("The permission is in place, but sudo still refuses. Your Mac may be managed by an organization that blocks this.")
+                problem = .failed("macOS didn't accept the permission. If an organization manages your Mac, it may block this.")
             }
         }
     }
 
     package func removePermission() async {
         if session?.brew == .strong { stop(.user) }
-        await askingPermission { () async throws(LidSwitchError) in _ = try await lid.removePermission() }
+        await askingPermission { () async throws(LidSwitchError) in
+            if try await lid.removePermission() { preferences.brew = .light }
+        }
     }
 
     private func askingPermission(_ body: () async throws(LidSwitchError) -> Void) async {
@@ -305,8 +313,7 @@ package final class AwakeController {
         guard let current = session else { return }
         if let reason = SafetyPolicy.reasonToStop(
             current, was: old, now: power,
-            batteryLimit: preferences.batteryLimit,
-            stopsInLowPowerMode: preferences.stopsInLowPowerMode) {
+            batteryLimit: preferences.batteryLimit) {
             stop(reason)
         } else if current.ignoresBatteryLimit, !power.isAtOrBelow(preferences.batteryLimit) {
             // Charged past the limit, so from here on the limit counts again.
@@ -328,12 +335,6 @@ package final class AwakeController {
         catch { problem = .failed(error.localizedDescription) }
     }
 
-    /// Automatic starts are always light. Running with the lid closed should be a decision.
-    package func startOnLaunch() {
-        guard session == nil, !power.isAtOrBelow(preferences.batteryLimit) else { return }
-        start(preferences.steep, brew: .light)
-    }
-
     /// Only a real change counts, so a session the user stopped stays stopped.
     package func externalDisplayChanged(isConnected: Bool) {
         guard isConnected != hasExternalDisplay else { return }
@@ -341,23 +342,13 @@ package final class AwakeController {
         externalDisplayPreferenceChanged()
     }
 
+    /// Automatic starts are always light. Running with the lid closed should be a decision.
     package func externalDisplayPreferenceChanged() {
         guard preferences.startsWithExternalDisplay else { return }
         if hasExternalDisplay, session == nil, !power.isAtOrBelow(preferences.batteryLimit) {
             start(.indefinite, brew: .light, origin: .externalDisplay)
         } else if !hasExternalDisplay, session?.origin == .externalDisplay {
             stop(.displayDisconnected)
-        }
-    }
-
-    package func userSwitched(isActive: Bool) {
-        if isActive {
-            guard let paused = pausedSession else { return }
-            pausedSession = nil
-            if session == nil, paused.endsAt.map({ $0 > now() }) ?? true { _ = begin(paused) }
-        } else if preferences.pausesOnUserSwitch, let session {
-            stop(.userSwitched)
-            pausedSession = session
         }
     }
 }
