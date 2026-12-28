@@ -63,6 +63,18 @@ package final class AwakeController {
         return started
     }
 
+    /// Picks the mode for the next session and for a running one. Picking Strong asks for the
+    /// permission right away if it is missing.
+    package func select(_ brew: Brew) {
+        preferences.brew = brew
+        if brew == .light, problem == .needsPermission { dismissProblem() }
+        if session != nil {
+            switchBrew(to: brew)
+        } else if brew == .strong, isPermissionMissing {
+            problem = .needsPermission
+        }
+    }
+
     /// Changes the mode of a running session and keeps its end time.
     package func switchBrew(to brew: Brew) {
         guard var next = session, next.brew != brew else { return }
@@ -232,6 +244,14 @@ package final class AwakeController {
     }
 
     // MARK: - Permission
+
+    /// Another app's sudoers rule can allow the same commands, so a missing file proves nothing.
+    /// Turning lid sleep on when it is on already changes nothing and shows whether sudo agrees.
+    private var isPermissionMissing: Bool {
+        guard !lid.isPermissionInstalled, !lid.isSleepDisabled else { return false }
+        do { try lid.setSleepDisabled(false) } catch { return error == .needsPermission }
+        return false
+    }
 
     /// Installs the permission, then starts the strong session that was waiting for it.
     package func allowStrong() async {

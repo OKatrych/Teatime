@@ -128,6 +128,44 @@ import Testing
         #expect(!controller.isAskingPermission)
     }
 
+    @Test func pickingStrongAsksWithoutStarting() async {
+        lid.isPermissionInstalled = false
+        let controller = makeController()
+        controller.select(.strong)
+        #expect(controller.problem == .needsPermission)
+        controller.select(.light)
+        #expect(controller.problem == nil)
+        controller.select(.strong)
+        await controller.allowStrong()
+        #expect(controller.problem == nil && controller.session == nil && !lid.isSleepDisabled)
+        #expect(lid.isPermissionInstalled && preferences.brew == .strong)
+    }
+
+    @Test func pickingStrongAgainKeepsTheWaitingSession() async {
+        lid.isPermissionInstalled = false
+        let controller = makeController()
+        controller.start(.minutes(60), brew: .strong)
+        controller.select(.strong)
+        await controller.allowStrong()
+        #expect(controller.session?.brew == .strong)
+    }
+
+    @Test func pickingStrongDoesNotAskWhenAnotherAppsRuleAllowsIt() {
+        lid.isPermissionInstalled = false
+        lid.isAllowedByAnotherApp = true
+        let controller = makeController()
+        controller.select(.strong)
+        #expect(controller.problem == nil)
+    }
+
+    @Test func pickingStrongLeavesAnotherAppsSettingAlone() {
+        lid.isPermissionInstalled = false
+        lid.isAllowedByAnotherApp = true
+        lid.isSleepDisabled = true
+        makeController().select(.strong)
+        #expect(lid.isSleepDisabled)
+    }
+
     @Test func failureToRestoreSleepIsNeverHidden() async {
         let controller = makeController()
         controller.start(.indefinite, brew: .strong)

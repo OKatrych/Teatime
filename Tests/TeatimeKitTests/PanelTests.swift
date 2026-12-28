@@ -135,7 +135,9 @@ import Testing
         lid.isPermissionInstalled = false
         try await openPanel()
         try await click("Strong, Even with the lid closed")
-        try await expect { self.preferences.brew == .strong }
+        try await waitFor("Allow…")
+        #expect(preferences.brew == .strong)
+        try await expectFit()
         try await click("Keep Awake for 1 hour")
         try await waitFor("Allow…")
         try await expectFit()

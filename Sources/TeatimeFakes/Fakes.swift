@@ -28,6 +28,8 @@ package final class FakeBlocker: SleepBlocking {
 package final class FakeLid: LidSwitching {
     package var isSleepDisabled = false
     package var isPermissionInstalled: Bool
+    /// Another app's sudoers rule covers the same commands.
+    package var isAllowedByAnotherApp = false
     package var userAcceptsPrompt = true
     /// Makes every change fail, even with permission.
     package var isBroken = false
@@ -38,7 +40,7 @@ package final class FakeLid: LidSwitching {
 
     package func setSleepDisabled(_ disabled: Bool) throws(LidSwitchError) {
         if isBroken { throw .failed("broken") }
-        guard isPermissionInstalled else { throw .needsPermission }
+        guard isPermissionInstalled || isAllowedByAnotherApp else { throw .needsPermission }
         isSleepDisabled = disabled
         if disabled, failsLate { throw .failed("late") }
     }

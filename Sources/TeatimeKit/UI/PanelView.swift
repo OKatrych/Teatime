@@ -158,10 +158,7 @@ private final class MainPage: PageView {
         addWide(status)
 
         tiles = Brew.allCases.map { brew in
-            ModeTile(brew) { [controller, preferences] in
-                preferences.brew = brew
-                if controller.session != nil { controller.switchBrew(to: brew) }
-            }
+            ModeTile(brew) { [controller] in controller.select(brew) }
         }
         let modes = stack(.horizontal, spacing: 8, tiles)
         modes.distribution = .fillEqually

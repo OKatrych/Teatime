@@ -31,7 +31,7 @@ Click the cup to open the panel. Right-click it to start or stop right away. You
 
 ## How Strong works
 
-Closing the lid puts a Mac to sleep whatever `caffeinate` says. Only `pmset disablesleep` prevents that, and it needs root. The first time you use Strong, Teatime asks for an administrator password and adds `/etc/sudoers.d/teatime`. That rule lets your account run two exact commands without a password:
+Closing the lid puts a Mac to sleep whatever `caffeinate` says. Only `pmset disablesleep` prevents that, and it needs root. The first time you pick Strong, Teatime asks for an administrator password and adds `/etc/sudoers.d/teatime`. That rule lets your account run two exact commands without a password:
 
 ```
 /usr/bin/pmset -a disablesleep 0
