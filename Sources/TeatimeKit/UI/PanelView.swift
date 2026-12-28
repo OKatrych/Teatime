@@ -113,7 +113,8 @@ private struct MainPage: View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             let level = controller.session?.fractionLeft(at: timeline.date) ?? 0
             TeacupView(level: level, strength: brew == .strong ? 1 : 0, isAnimated: !reduceMotion)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.9), value: level)
+                // Not `value: level`: that changes every second, so an animation would always be running.
+                .animation(reduceMotion ? nil : .smooth(duration: 0.9), value: controller.session?.startedAt)
                 .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.25), value: brew)
         }
         .contentShape(.rect)

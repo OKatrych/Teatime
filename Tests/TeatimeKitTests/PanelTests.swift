@@ -120,6 +120,19 @@ import Testing
         #expect(!blocker.isRunning)
     }
 
+    @Test func theCupStartsAndStopsAndOnlyMovesInBetween() async throws {
+        try await openPanel()
+        let tea = try #require(window?.contentView.flatMap(Self.tea))
+        let center = tea.convert(CGPoint(x: tea.bounds.midX, y: tea.bounds.midY), to: nil)
+        #expect(!tea.isMoving)
+        try click(at: center)
+        #expect(controller.session != nil)
+        try await expect { tea.isMoving == !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        try click(at: center)
+        #expect(controller.session == nil)
+        try await expect { !tea.isMoving }
+    }
+
     @Test func strongAsksForPermissionAndThenStarts() async throws {
         lid.isPermissionInstalled = false
         try await openPanel()
@@ -184,12 +197,20 @@ extension PanelTests {
         let element = try await waitFor(label)
         let window = try #require(window)
         let frame = try #require(Self.frame(element))
-        let point = window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy))
+        try click(at: window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy)))
+    }
+
+    private func click(at point: CGPoint) throws {
+        let window = try #require(window)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             window.sendEvent(try #require(NSEvent.mouseEvent(
                 with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
+    }
+
+    private static func tea(in view: NSView) -> TeaMotionView? {
+        view as? TeaMotionView ?? view.subviews.lazy.compactMap(tea).first
     }
 
     /// The content is exactly as large as the window, so nothing is cut off.

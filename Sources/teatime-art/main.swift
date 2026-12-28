@@ -9,10 +9,14 @@ func write(_ image: NSBitmapImageRep, to url: URL) throws {
     print(url.path)
 }
 
-/// Draws through a real window, because ImageRenderer skips AppKit controls.
 func snapshot(_ view: some View, dark: Bool) -> NSBitmapImageRep {
     let backdrop = dark ? Color(red: 0.16, green: 0.15, blue: 0.15) : Color(red: 0.96, green: 0.95, blue: 0.94)
-    let hosting = NSHostingView(rootView: view.background(backdrop, in: .rect(cornerRadius: 26)).padding(1))
+    return capture(stage(view.background(backdrop, in: .rect(cornerRadius: 26)).padding(1), dark: dark), scale: 2)
+}
+
+/// Puts the view in a real window, because ImageRenderer skips everything from AppKit.
+func stage(_ view: some View, dark: Bool) -> NSView {
+    let hosting = NSHostingView(rootView: view)
     let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     window.isOpaque = false
@@ -21,12 +25,16 @@ func snapshot(_ view: some View, dark: Bool) -> NSBitmapImageRep {
     window.setContentSize(hosting.fittingSize)
     hosting.layoutSubtreeIfNeeded()
     RunLoop.main.run(until: .now + 1.2)
-    let size = hosting.bounds.size
-    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+    return hosting
+}
+
+func capture(_ view: NSView, scale: CGFloat) -> NSBitmapImageRep {
+    let size = view.bounds.size
+    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                  colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     image.size = size
-    hosting.cacheDisplay(in: hosting.bounds, to: image)
+    view.cacheDisplay(in: view.bounds, to: image)
     return image
 }
 
@@ -72,14 +80,18 @@ func renderScreens(to folder: URL) throws {
 }
 
 struct AppIcon: View {
+    static let cupScale = 4.3
+    /// Drawn at `cupScale`, because ImageRenderer can't draw the tea.
+    let cup: NSBitmapImageRep
+
     var body: some View {
         // Apple's icon grid: an 824 point tile on a 1024 point canvas.
         RoundedRectangle(cornerRadius: 185, style: .continuous)
             .fill(LinearGradient(colors: [Color(red: 0.17, green: 0.42, blue: 0.35), Color(red: 0.06, green: 0.20, blue: 0.18)],
                                  startPoint: .top, endPoint: .bottom))
             .overlay {
-                TeacupView(level: 0.86, strength: 0, isAnimated: false)
-                    .scaleEffect(4.3)
+                Image(decorative: cup.cgImage!, scale: 1)
+                    .interpolation(.high)
                     .offset(x: 14, y: 6)
             }
             .frame(width: 824, height: 824)
@@ -93,9 +105,11 @@ struct AppIcon: View {
 func renderIcon(to folder: URL) throws {
     let iconset = folder.appending(path: "AppIcon.iconset")
     try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
+    let cup = stage(TeacupView(level: 0.86, strength: 0, isAnimated: false), dark: true)
+    let icon = AppIcon(cup: capture(cup, scale: AppIcon.cupScale))
     for points in [16, 32, 128, 256, 512] {
         for scale in [1, 2] {
-            let renderer = ImageRenderer(content: AppIcon())
+            let renderer = ImageRenderer(content: icon)
             renderer.scale = CGFloat(points * scale) / 1024
             let name = "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"
             try write(NSBitmapImageRep(cgImage: renderer.cgImage!), to: iconset.appending(path: name))
