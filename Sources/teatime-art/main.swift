@@ -9,26 +9,44 @@ func write(_ image: NSBitmapImageRep, to url: URL) throws {
     print(url.path)
 }
 
-func snapshot(_ view: some View, dark: Bool) -> NSBitmapImageRep {
-    let backdrop = dark ? Color(red: 0.16, green: 0.15, blue: 0.15) : Color(red: 0.96, green: 0.95, blue: 0.94)
-    return capture(stage(view.background(backdrop, in: .rect(cornerRadius: 26)).padding(1), dark: dark), scale: 2)
+/// Uses a plain backdrop, because the blur behind the real panel can't be captured.
+func snapshot(_ view: NSView, dark: Bool) -> NSBitmapImageRep {
+    let backdrop = NSBox(frame: NSRect(x: 1, y: 1, width: view.frame.width, height: view.frame.height))
+    backdrop.boxType = .custom
+    backdrop.borderWidth = 0
+    backdrop.cornerRadius = 26
+    backdrop.fillColor = dark ? NSColor(red: 0.16, green: 0.15, blue: 0.15, alpha: 1) : NSColor(red: 0.96, green: 0.95, blue: 0.94, alpha: 1)
+    backdrop.contentViewMargins = .zero
+    backdrop.contentView = view
+    let margin = NSView(frame: backdrop.frame.insetBy(dx: -1, dy: -1))
+    margin.addSubview(backdrop)
+    return capture(stage(margin, dark: dark), scale: 2)
 }
 
-/// Puts the view in a real window, because ImageRenderer skips everything from AppKit.
-func stage(_ view: some View, dark: Bool) -> NSView {
-    let hosting = NSHostingView(rootView: view)
+/// Puts the view in a real window, so it draws in the right appearance.
+func stage(_ view: NSView, dark: Bool) -> NSView {
+    let size = view.frame.size
     let window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     window.isOpaque = false
     window.backgroundColor = .clear
-    window.contentView = hosting
-    window.setContentSize(hosting.fittingSize)
-    hosting.layoutSubtreeIfNeeded()
-    RunLoop.main.run(until: .now + 1.2)
-    return hosting
+    window.contentView = view
+    window.setContentSize(size)
+    view.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: .now + 0.3)
+    return view
+}
+
+/// A label draws its text both by itself and in a subview. On screen only one of them shows, but a
+/// capture has both, which makes the text too strong.
+func hideDoubledText(in view: NSView) {
+    for subview in view.subviews {
+        if view is NSTextField { subview.isHidden = true } else { hideDoubledText(in: subview) }
+    }
 }
 
 func capture(_ view: NSView, scale: CGFloat) -> NSBitmapImageRep {
+    hideDoubledText(in: view)
     let size = view.bounds.size
     let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
                                  bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -71,17 +89,18 @@ func renderScreens(to folder: URL) throws {
         try scene("settings", dark: dark, page: .settings)
     }
 
-    let icons = HStack(spacing: 24) {
-        ForEach([MenuBarIcon.off, .light, .strong], id: \.self) { Image(nsImage: $0.image) }
-    }
     for dark in [false, true] {
-        try write(snapshot(icons.padding(8), dark: dark), to: folder.appending(path: "menubar-\(dark ? "dark" : "light").png"))
+        let icons = NSStackView(views: [MenuBarIcon.off, .light, .strong].map { NSImageView(image: $0.image) })
+        icons.spacing = 24
+        icons.edgeInsets = NSEdgeInsets(top: 8, left: 8, bottom: 8, right: 8)
+        icons.setFrameSize(icons.fittingSize)
+        try write(snapshot(icons, dark: dark), to: folder.appending(path: "menubar-\(dark ? "dark" : "light").png"))
     }
 }
 
 struct AppIcon: View {
     static let cupScale = 4.3
-    /// Drawn at `cupScale`, because ImageRenderer can't draw the tea.
+    /// Drawn at `cupScale`, because ImageRenderer skips everything from AppKit.
     let cup: NSBitmapImageRep
 
     var body: some View {
@@ -105,8 +124,9 @@ struct AppIcon: View {
 func renderIcon(to folder: URL) throws {
     let iconset = folder.appending(path: "AppIcon.iconset")
     try FileManager.default.createDirectory(at: iconset, withIntermediateDirectories: true)
-    let cup = stage(TeacupView(level: 0.86, strength: 0, isAnimated: false), dark: true)
-    let icon = AppIcon(cup: capture(cup, scale: AppIcon.cupScale))
+    let cup = TeacupView(isAnimated: false)
+    cup.show(level: 0.86, isStrong: false)
+    let icon = AppIcon(cup: capture(stage(cup, dark: true), scale: AppIcon.cupScale))
     for points in [16, 32, 128, 256, 512] {
         for scale in [1, 2] {
             let renderer = ImageRenderer(content: icon)

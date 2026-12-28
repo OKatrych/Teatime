@@ -28,8 +28,6 @@ import Testing
         Self.failOnEarlyExit
         Self.running += 1
         NSApplication.shared.setActivationPolicy(.accessory)
-        // SwiftUI only describes its buttons when an assistive app asks for this.
-        NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true, with: "AXEnhancedUserInterface")
 
         let preferences = preferences
         let controller = AwakeController(preferences: preferences, blocker: blocker, lid: lid, lidGuard: FakeGuard(),
@@ -122,7 +120,7 @@ import Testing
 
     @Test func theCupStartsAndStopsAndOnlyMovesInBetween() async throws {
         try await openPanel()
-        let tea = try #require(window?.contentView.flatMap(Self.tea))
+        let tea = try #require(window?.contentView.flatMap { Self.find(TeacupView.self, in: $0) })
         let center = tea.convert(CGPoint(x: tea.bounds.midX, y: tea.bounds.midY), to: nil)
         #expect(!tea.isMoving)
         try click(at: center)
@@ -146,6 +144,19 @@ import Testing
         try await expect { self.controller.session?.brew == .strong }
         #expect(lid.isSleepDisabled)
         try await expectFit()
+    }
+
+    @Test func theKeyboardWorks() async throws {
+        try await openPanel()
+        try press("\r", code: 36)
+        try await expect { self.controller.session != nil }
+        try await click("Settings")
+        try await waitFor("Back")
+        try press("[", code: 33, .command)
+        try await waitFor("Let It Sleep")
+        try press("\u{1b}", code: 53)
+        try await expect { self.window == nil }
+        #expect(controller.session != nil)
     }
 
     @Test func eachSwitchChangesItsOwnPreference() async throws {
@@ -179,7 +190,7 @@ private struct NotFound: Error, CustomStringConvertible {
 }
 
 extension PanelTests {
-    private var window: NSWindow? { NSApp.windows.first { $0.isVisible && $0.contentView is NSGlassEffectView } }
+    private var window: NSWindow? { NSApp.windows.first { $0.isVisible && $0.contentView is NSVisualEffectView } }
 
     /// Not performClick(), which reads the event queue. See failOnEarlyExit.
     private func clickIcon() {
@@ -196,7 +207,7 @@ extension PanelTests {
     private func click(_ label: String, offset: CGVector = .zero) async throws {
         let element = try await waitFor(label)
         let window = try #require(window)
-        let frame = try #require(Self.frame(element))
+        let frame = element.accessibilityFrame()
         try click(at: window.convertPoint(fromScreen: CGPoint(x: frame.midX + offset.dx, y: frame.midY + offset.dy)))
     }
 
@@ -209,15 +220,26 @@ extension PanelTests {
         }
     }
 
-    private static func tea(in view: NSView) -> TeaMotionView? {
-        view as? TeaMotionView ?? view.subviews.lazy.compactMap(tea).first
+    private static func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        view as? T ?? view.subviews.lazy.compactMap { find(type, in: $0) }.first
+    }
+
+    private func press(_ key: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) throws {
+        let window = try #require(window)
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+            isARepeat: false, keyCode: code))
+        if modifiers.isEmpty { window.sendEvent(event) } else { #expect(window.performKeyEquivalent(with: event)) }
     }
 
     /// The content is exactly as large as the window, so nothing is cut off.
     private func expectFit(_ location: SourceLocation = #_sourceLocation) async throws {
         try await Task.sleep(for: .milliseconds(400))  // Page changes are animated.
         let window = try #require(window)
-        #expect(window.contentView?.frame == CGRect(origin: .zero, size: window.frame.size), sourceLocation: location)
+        let page = try #require(window.contentView.flatMap { Self.find(PageView.self, in: $0) })
+        #expect(page.frame.size == window.frame.size, sourceLocation: location)
+        #expect(page.fittingSize.height == window.frame.height, sourceLocation: location)
     }
 
     private func expect(_ location: SourceLocation = #_sourceLocation, _ condition: () -> Bool) async throws {
@@ -228,12 +250,12 @@ extension PanelTests {
 
     /// Waits until the element is there and has stopped moving.
     @discardableResult
-    private func waitFor(_ label: String) async throws -> NSObject {
+    private func waitFor(_ label: String) async throws -> any NSAccessibilityProtocol {
         let deadline = Date.now + 3
         var lastFrame: CGRect?
         while Date.now < deadline {
             let element = elements().first { Self.label($0) == label }
-            let frame = element.flatMap(Self.frame)
+            let frame = element?.accessibilityFrame()
             if let element, frame == lastFrame { return element }
             lastFrame = frame
             try await Task.sleep(for: .milliseconds(50))
@@ -241,20 +263,15 @@ extension PanelTests {
         throw NotFound(description: "\"\(label)\" is not in the panel, only \(elements().compactMap(Self.label))")
     }
 
-    /// Everything VoiceOver finds in the panel. SwiftUI's elements don't declare that they
-    /// conform to NSAccessibilityProtocol, so they are read by key.
-    private func elements() -> [NSObject] {
-        func walk(_ element: NSObject) -> [NSObject] {
-            [element] + (element.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap(walk)
+    /// Everything VoiceOver finds in the panel.
+    private func elements() -> [any NSAccessibilityProtocol] {
+        func walk(_ element: any NSAccessibilityProtocol) -> [any NSAccessibilityProtocol] {
+            [element] + (element.accessibilityChildren() ?? []).compactMap { $0 as? any NSAccessibilityProtocol }.flatMap(walk)
         }
         return window?.contentView.map(walk) ?? []
     }
 
-    /// The label of a switch is a separate text.
-    private static func label(_ element: NSObject) -> String? {
-        element.value(forKey: "accessibilityLabel") as? String
-            ?? (element.value(forKey: "accessibilityTitleUIElement") as? NSObject)?.value(forKey: "accessibilityValue") as? String
+    private static func label(_ element: any NSAccessibilityProtocol) -> String? {
+        [element.accessibilityLabel(), element.accessibilityTitle()].compactMap(\.self).first { !$0.isEmpty }
     }
-
-    private static func frame(_ element: NSObject) -> CGRect? { element.value(forKey: "accessibilityFrame") as? CGRect }
 }

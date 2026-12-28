@@ -1,138 +1,179 @@
-import SwiftUI
+import AppKit
 
-struct SettingsPage: View {
-    let controller: AwakeController
-    @Bindable var preferences: Preferences
-    let loginItem: any LoginItemControlling
-    let goBack: () -> Void
+final class SettingsPage: PageView {
+    private let controller: AwakeController
+    private let preferences: Preferences
+    private let loginItem: any LoginItemControlling
 
-    @State private var opensAtLogin = false
-    @State private var loginProblem: String?
+    private lazy var opensAtLogin = SwitchRow("Open at login") { [weak self] in self?.setOpensAtLogin($0) }
+    private lazy var startsOnLaunch = SwitchRow("Keep awake when Teatime opens") { [preferences] in preferences.startsOnLaunch = $0 }
+    private lazy var startsWithExternalDisplay = SwitchRow("Keep awake with an external display") { [preferences, controller] in
+        preferences.startsWithExternalDisplay = $0
+        controller.externalDisplayPreferenceChanged()
+    }
+    private let batteryLimit = label("", .monospacedDigitSystemFont(ofSize: 13, weight: .regular), .secondaryLabelColor)
+    private lazy var batterySlider = LimitSlider(preferences.batteryLimit, in: Preferences.batteryLimitRange) { [preferences, controller] limit, isDone in
+        preferences.batteryLimit = limit
+        if isDone { controller.limitsChanged() }
+    }
+    private lazy var stopsInLowPowerMode = SwitchRow("When Low Power Mode turns on") { [preferences] in preferences.stopsInLowPowerMode = $0 }
+    private lazy var pausesOnUserSwitch = SwitchRow("Pause when switching users") { [preferences] in preferences.pausesOnUserSwitch = $0 }
+    private lazy var letsDisplaySleep = SwitchRow("Let the display sleep") { [preferences, controller] in
+        preferences.letsDisplaySleep = $0
+        controller.displayPreferenceChanged()
+    }
+    private lazy var showsTimeInMenuBar = SwitchRow("Show time left in the menu bar") { [preferences] in preferences.showsTimeInMenuBar = $0 }
+    private lazy var clickToggles = SwitchRow("Click the icon to start and stop") { [preferences] in preferences.clickToggles = $0 }
+    private lazy var removeButton = NSButton(title: "Remove…", target: self, action: #selector(removePermission))
+    private lazy var permission = Card(spacing: 0, insets: NSEdgeInsets(top: 7, left: 12, bottom: 7, right: 12), [
+        Self.row([label("Strong mode is allowed"), removeButton]),
+    ])
 
-    var body: some View {
-        VStack(spacing: 14) {
-            PageHeader(title: "Settings") {
-                IconButton(title: "Back", symbol: "chevron.left", action: goBack)
-                    .keyboardShortcut("[")
-                Spacer()
-            }
+    init(controller: AwakeController, preferences: Preferences, loginItem: any LoginItemControlling, goBack: @escaping () -> Void) {
+        self.controller = controller
+        self.preferences = preferences
+        self.loginItem = loginItem
+        super.init()
 
-            section("Start") {
-                row("Open at login", detail: loginProblem, isOn: Binding(get: { opensAtLogin }, set: setOpensAtLogin))
-                row("Keep awake when Teatime opens", isOn: $preferences.startsOnLaunch)
-                row("Keep awake with an external display", detail: "Automatic starts always use Light.",
-                    isOn: $preferences.startsWithExternalDisplay)
-                    .onChange(of: preferences.startsWithExternalDisplay) { controller.externalDisplayPreferenceChanged() }
-            }
+        let back = PanelButton(.icon, "Back", symbol: "chevron.left", onClick: goBack)
+        back.keyEquivalent = "["
+        back.keyEquivalentModifierMask = .command
+        addHeader("Settings", leading: back)
 
-            section("Stop") {
-                batteryLimit
-                row("When Low Power Mode turns on", isOn: $preferences.stopsInLowPowerMode)
-                row("Pause when switching users", isOn: $preferences.pausesOnUserSwitch)
-            }
+        let battery = stack(.vertical, spacing: 4, [Self.row([label("At low battery"), batteryLimit]), batterySlider])
+        battery.edgeInsets = NSEdgeInsets(top: 8, left: 0, bottom: 8, right: 0)
+        batterySlider.widthAnchor.constraint(equalToConstant: Self.rowWidth).isActive = true
 
-            section("General") {
-                row("Let the display sleep", isOn: $preferences.letsDisplaySleep)
-                    .onChange(of: preferences.letsDisplaySleep) { controller.displayPreferenceChanged() }
-                row("Show time left in the menu bar", isOn: $preferences.showsTimeInMenuBar)
-                row("Click the icon to start and stop",
-                    detail: preferences.clickToggles ? "Right-click opens this panel." : "For now, right-click does this.",
-                    isOn: $preferences.clickToggles)
-            }
+        addSection("Start", [opensAtLogin, startsOnLaunch, startsWithExternalDisplay])
+        addSection("Stop", [battery, stopsInLowPowerMode, pausesOnUserSwitch])
+        addSection("General", [letsDisplaySleep, showsTimeInMenuBar, clickToggles])
+        addWide(permission)
+        addWide(PanelButton(.primary, "Quit Teatime") { NSApp.terminate(nil) })
 
-            if controller.isPermissionInstalled {
-                HStack {
-                    Text("Strong mode is allowed")
-                    Spacer()
-                    Button("Remove…") { Task { await controller.removePermission() } }
-                        .disabled(controller.isAskingPermission)
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 38)
-                .card()
-            }
-
-            Button("Quit Teatime") { NSApp.terminate(nil) }
-                .buttonStyle(PrimaryButtonStyle())
-                .keyboardShortcut("q")
-        }
-        .padding(16)
-        .onAppear(perform: readLoginItem)
+        showLoginItem()
+        observe { [weak self] in self?.render() }
     }
 
-    private var batteryLimit: some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text("At low battery")
-                Spacer()
-                Text("\(preferences.batteryLimit)%").monospacedDigit().foregroundStyle(.secondary)
-            }
-            Slider(
-                value: Binding(get: { Double(preferences.batteryLimit) },
-                               set: { preferences.batteryLimit = Int($0.rounded()) }),
-                in: Double(Preferences.batteryLimitRange.lowerBound)...Double(Preferences.batteryLimitRange.upperBound)
-            ) {
-                Text("Battery limit")
-            } onEditingChanged: { isEditing in
-                // Only when the drag ends, so passing over the current level doesn't stop anything.
-                if !isEditing { controller.limitsChanged() }
-            }
-            .labelsHidden()
-            .controlSize(.small)
-            .tint(Brew.light.accent)
-        }
-        .padding(.vertical, 8)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func render() {
+        startsOnLaunch.show(preferences.startsOnLaunch)
+        startsWithExternalDisplay.show(preferences.startsWithExternalDisplay, detail: "Automatic starts always use Light.")
+        batteryLimit.stringValue = "\(preferences.batteryLimit)%"
+        stopsInLowPowerMode.show(preferences.stopsInLowPowerMode)
+        pausesOnUserSwitch.show(preferences.pausesOnUserSwitch)
+        letsDisplaySleep.show(preferences.letsDisplaySleep)
+        showsTimeInMenuBar.show(preferences.showsTimeInMenuBar)
+        clickToggles.show(preferences.clickToggles,
+                          detail: preferences.clickToggles ? "Right-click opens this panel." : "For now, right-click does this.")
+        permission.isHidden = !controller.isPermissionInstalled
+        removeButton.isEnabled = !controller.isAskingPermission
+        onContentChange()
     }
 
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 12)
-                .accessibilityAddTraits(.isHeader)
-            VStack(spacing: 0) {
-                Group(subviews: content()) { rows in
-                    ForEach(rows) { row in
-                        if row.id != rows.first?.id { Divider() }
-                        row
-                    }
-                }
-            }
-            .padding(.horizontal, 12)
-            .card()
-        }
-    }
-
-    private func row(_ title: String, detail: String? = nil, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                if let detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .toggleStyle(.switch)
-        .controlSize(.mini)
-        .tint(Brew.light.accent)
-        .frame(minHeight: 34)
-        .padding(.vertical, detail == nil ? 0 : 4)
-    }
+    @objc private func removePermission() { Task { await controller.removePermission() } }
 
     private func setOpensAtLogin(_ isOn: Bool) {
-        do {
-            try loginItem.setEnabled(isOn)
-            loginProblem = nil
-        } catch {
-            loginProblem = error.localizedDescription
-        }
-        readLoginItem()
+        var problem: String?
+        do { try loginItem.setEnabled(isOn) } catch { problem = error.localizedDescription }
+        showLoginItem(problem: problem)
+        onContentChange()
     }
 
-    private func readLoginItem() {
-        opensAtLogin = loginItem.isEnabled
-        if loginItem.needsApproval { loginProblem = "Approve Teatime in System Settings > Login Items." }
+    private func showLoginItem(problem: String? = nil) {
+        opensAtLogin.show(loginItem.isEnabled,
+                          detail: loginItem.needsApproval ? "Approve Teatime in System Settings > Login Items." : problem)
     }
+
+    // MARK: Layout
+
+    fileprivate static let rowWidth = contentWidth - 24
+
+    fileprivate static func row(_ views: [NSView]) -> NSStackView {
+        let row = stack(.horizontal, spacing: 8, views)
+        row.distribution = .equalSpacing
+        row.widthAnchor.constraint(equalToConstant: rowWidth).isActive = true
+        return row
+    }
+
+    private func addSection(_ title: String, _ rows: [NSView]) {
+        let title = label(title, .caption(.semibold), .secondaryLabelColor)
+        title.spoken.setAccessibilityRole(NSAccessibility.Role(rawValue: "AXHeading"))
+        let indented = stack(.horizontal, spacing: 0, [title])
+        indented.edgeInsets.left = 12
+
+        let lines = rows.dropFirst().flatMap { row in
+            let line = NSBox()
+            line.boxType = .separator
+            line.widthAnchor.constraint(equalToConstant: Self.rowWidth).isActive = true
+            return [line, row]
+        }
+        let card = Card(spacing: 0, insets: NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 12), Array(rows.prefix(1)) + lines)
+        let section = stack(.vertical, spacing: 5, [indented, card])
+        section.alignment = .leading
+        card.widthAnchor.constraint(equalToConstant: Self.contentWidth).isActive = true
+        addWide(section)
+    }
+}
+
+private final class SwitchRow: NSStackView {
+    private let toggle = NSSwitch()
+    private let detail = label("", .caption(), .secondaryLabelColor, width: 215)
+    private let onChange: (Bool) -> Void
+    private lazy var height = heightAnchor.constraint(greaterThanOrEqualToConstant: 34)
+
+    init(_ title: String, onChange: @escaping (Bool) -> Void) {
+        self.onChange = onChange
+        super.init(frame: .zero)
+        let text = stack(.vertical, spacing: 1, [label(title), detail])
+        text.alignment = .leading
+        distribution = .equalSpacing
+        for view in [text, toggle] { addArrangedSubview(view) }
+        toggle.controlSize = .mini
+        toggle.spoken.setAccessibilityLabel(title)
+        toggle.target = self
+        toggle.action = #selector(changed)
+        height.isActive = true
+        widthAnchor.constraint(equalToConstant: SettingsPage.rowWidth).isActive = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ isOn: Bool, detail text: String? = nil) {
+        toggle.state = isOn ? .on : .off
+        detail.stringValue = text ?? ""
+        detail.isHidden = text == nil
+        height.constant = text == nil ? 34 : 42
+    }
+
+    @objc private func changed() { onChange(toggle.state == .on) }
+}
+
+private final class LimitSlider: NSSlider {
+    private let onChange: (_ limit: Int, _ isDone: Bool) -> Void
+    private var isDragging = false
+
+    init(_ value: Int, in range: ClosedRange<Int>, onChange: @escaping (Int, Bool) -> Void) {
+        self.onChange = onChange
+        super.init(frame: .zero)
+        minValue = Double(range.lowerBound)
+        maxValue = Double(range.upperBound)
+        integerValue = value
+        controlSize = .small
+        spoken.setAccessibilityLabel("Battery limit")
+        target = self
+        action = #selector(changed)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Only the end of a drag counts as done, so passing over the current level doesn't stop anything.
+    override func mouseDown(with event: NSEvent) {
+        isDragging = true
+        super.mouseDown(with: event)
+        isDragging = false
+        changed()
+    }
+
+    @objc private func changed() { onChange(Int(doubleValue.rounded()), !isDragging) }
 }

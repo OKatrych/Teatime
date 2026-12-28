@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 
 /// Shows the panel under the menu bar icon. The panel only exists while it is open, so the
 /// animations cost nothing when it's closed.
@@ -11,7 +10,16 @@ package final class PanelController: NSObject, NSWindowDelegate {
     private var clickMonitor: Any?
     private var closedAt = Date.distantPast
 
-    private static let cornerRadius: CGFloat = 26
+    /// Gives the blur its round corners. The window shadow follows it.
+    private static let mask: NSImage = {
+        let radius: CGFloat = 26
+        let mask = NSImage(size: NSSize(width: 2 * radius + 1, height: 2 * radius + 1), flipped: false) { bounds in
+            NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        mask.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        return mask
+    }()
 
     package init(content: @escaping () -> PanelView, shouldStayOpen: @escaping () -> Bool) {
         makeContent = content
@@ -31,26 +39,19 @@ package final class PanelController: NSObject, NSWindowDelegate {
         guard panel == nil else { return }
         self.button = button
 
-        let page = makeContent()
-        // Measured without the frame below, which would take all the height it is offered.
-        let height = NSHostingController(rootView: page)
-            .sizeThatFits(in: CGSize(width: PanelView.width, height: 10_000)).height
-        let content = page
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { [weak self] height in
-                // This runs during layout. Resizing the window right here can grow its content twice.
-                DispatchQueue.main.async { self?.resize(toHeight: height) }
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-        let hosting = NSHostingController(rootView: content)
-        hosting.sizingOptions = []
+        let content = makeContent()
+        content.onHeightChange = { [weak self] in self?.resize(toHeight: $0) }
 
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = Self.cornerRadius
-        glass.contentView = hosting.view
-
-        let panel = MenuPanel(contentRect: frame(height: height), styleMask: [.borderless, .nonactivatingPanel],
+        let blur = NSVisualEffectView()
+        blur.material = .popover
+        blur.state = .active
+        blur.maskImage = Self.mask
+        let panel = MenuPanel(contentRect: frame(height: content.frame.height), styleMask: [.borderless, .nonactivatingPanel],
                               backing: .buffered, defer: false)
-        panel.contentView = glass
+        panel.contentView = blur
+        content.frame = blur.bounds
+        content.autoresizingMask = [.width, .height]
+        blur.addSubview(content)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -92,7 +93,7 @@ package final class PanelController: NSObject, NSWindowDelegate {
 
     private func resize(toHeight height: CGFloat) {
         guard let panel, abs(panel.frame.height - height) > 0.5 else { return }
-        panel.setFrame(frame(height: height), display: true)
+        panel.animator().setFrame(frame(height: height), display: true)
     }
 
     private func frame(height: CGFloat) -> NSRect {
@@ -100,7 +101,8 @@ package final class PanelController: NSObject, NSWindowDelegate {
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? anchor
         let x = min(max(anchor.midX - PanelView.width / 2, screen.minX + 8), screen.maxX - PanelView.width - 8)
-        return NSRect(x: x, y: anchor.minY - 6 - height, width: PanelView.width, height: height)
+        // On half a point, an animated resize would make the window one point too large.
+        return NSRect(x: x.rounded(), y: (anchor.minY - 6 - height).rounded(), width: PanelView.width, height: height)
     }
 }
 
@@ -108,4 +110,12 @@ private final class MenuPanel: NSPanel {
     var onCancel: () -> Void = {}
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onCancel() }
+
+    /// There is no main menu that could handle Command-Q.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        guard event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "q" else { return false }
+        NSApp.terminate(nil)
+        return true
+    }
 }
