@@ -56,8 +56,10 @@ package final class AwakeController {
         let end = steep.end(from: start)
         if let end, end <= start { return false }
         let isBelowLimit = power.isAtOrBelow(preferences.batteryLimit)
-        let started = begin(Session(brew: brew, startedAt: start, endsAt: end, origin: origin,
-                                    ignoresBatteryLimit: isBelowLimit))
+        let started = begin(
+            Session(
+                brew: brew, startedAt: start, endsAt: end, origin: origin,
+                ignoresBatteryLimit: isBelowLimit))
         pendingSteep = problem == .needsPermission ? steep : nil
         return started
     }
@@ -119,11 +121,12 @@ package final class AwakeController {
                 releaseLid()
                 if holdsLid { return false }  // releaseLid() has reported the worse problem.
             }
-            problem = switch error {
-            case LidSwitchError.needsPermission: .needsPermission
-            case LidSwitchError.failed(let message): .failed(message)
-            default: .failed(error.localizedDescription)
-            }
+            problem =
+                switch error {
+                case LidSwitchError.needsPermission: .needsPermission
+                case LidSwitchError.failed(let message): .failed(message)
+                default: .failed(error.localizedDescription)
+                }
             return false
         }
         if next.brew == .light { releaseLid() }
@@ -281,8 +284,7 @@ package final class AwakeController {
     private func askingPermission(_ body: () async throws(LidSwitchError) -> Void) async {
         guard !isAskingPermission else { return }
         isAskingPermission = true
-        do { try await body() }
-        catch {
+        do { try await body() } catch {
             if case .failed(let message) = error { problem = .failed(message) }
         }
         isAskingPermission = false
@@ -313,7 +315,8 @@ package final class AwakeController {
         guard let current = session else { return }
         if let reason = SafetyPolicy.reasonToStop(
             current, was: old, now: power,
-            batteryLimit: preferences.batteryLimit) {
+            batteryLimit: preferences.batteryLimit)
+        {
             stop(reason)
         } else if current.ignoresBatteryLimit, !power.isAtOrBelow(preferences.batteryLimit) {
             // Charged past the limit, so from here on the limit counts again.
@@ -331,8 +334,9 @@ package final class AwakeController {
     /// Restarts caffeinate with the right display setting.
     package func displayPreferenceChanged() {
         guard let session else { return }
-        do { try blocker.start(keepsDisplayOn: keepsDisplayOn(for: session), until: session.endsAt) }
-        catch { problem = .failed(error.localizedDescription) }
+        do { try blocker.start(keepsDisplayOn: keepsDisplayOn(for: session), until: session.endsAt) } catch {
+            problem = .failed(error.localizedDescription)
+        }
     }
 
     /// Only a real change counts, so a session the user stopped stays stopped.

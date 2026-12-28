@@ -35,8 +35,9 @@ package final class LidSwitch: LidSwitching {
 
     package func setSleepDisabled(_ disabled: Bool) throws(LidSwitchError) {
         let output: Command.Output
-        do { output = try Command.run("/usr/bin/sudo", Self.pmsetArguments(disabled: disabled)) }
-        catch { throw .failed("pmset didn't respond.") }
+        do { output = try Command.run("/usr/bin/sudo", Self.pmsetArguments(disabled: disabled)) } catch {
+            throw .failed("pmset didn't respond.")
+        }
 
         guard output.status == 0 else {
             // sudo's own complaints start with "sudo:". Anything else came from pmset.

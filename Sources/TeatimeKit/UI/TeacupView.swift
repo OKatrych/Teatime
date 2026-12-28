@@ -223,10 +223,14 @@ package final class TeacupView: NSView {
     private static let steamBottom = rimY - 6
     private static let wavelength = 2 * Double.pi * 13
 
-    private static let lightTea = (top: CGColor(srgbRed: 0.98, green: 0.74, blue: 0.30, alpha: 1),
-                                   bottom: CGColor(srgbRed: 0.88, green: 0.50, blue: 0.12, alpha: 1))
-    private static let strongTea = (top: CGColor(srgbRed: 0.74, green: 0.30, blue: 0.14, alpha: 1),
-                                    bottom: CGColor(srgbRed: 0.40, green: 0.12, blue: 0.07, alpha: 1))
+    private static let lightTea = (
+        top: CGColor(srgbRed: 0.98, green: 0.74, blue: 0.30, alpha: 1),
+        bottom: CGColor(srgbRed: 0.88, green: 0.50, blue: 0.12, alpha: 1)
+    )
+    private static let strongTea = (
+        top: CGColor(srgbRed: 0.74, green: 0.30, blue: 0.14, alpha: 1),
+        bottom: CGColor(srgbRed: 0.40, green: 0.12, blue: 0.07, alpha: 1)
+    )
 
     private static func path(_ draw: (CGMutablePath) -> Void) -> CGPath {
         let path = CGMutablePath()
@@ -236,18 +240,21 @@ package final class TeacupView: NSView {
 
     private static let bowl = path { path in
         path.move(to: CGPoint(x: centerX - 46, y: rimY))
-        path.addCurve(to: CGPoint(x: centerX - 20, y: baseY),
-                      control1: CGPoint(x: centerX - 45, y: rimY + 34), control2: CGPoint(x: centerX - 36, y: baseY))
+        path.addCurve(
+            to: CGPoint(x: centerX - 20, y: baseY),
+            control1: CGPoint(x: centerX - 45, y: rimY + 34), control2: CGPoint(x: centerX - 36, y: baseY))
         path.addLine(to: CGPoint(x: centerX + 20, y: baseY))
-        path.addCurve(to: CGPoint(x: centerX + 46, y: rimY),
-                      control1: CGPoint(x: centerX + 36, y: baseY), control2: CGPoint(x: centerX + 45, y: rimY + 34))
+        path.addCurve(
+            to: CGPoint(x: centerX + 46, y: rimY),
+            control1: CGPoint(x: centerX + 36, y: baseY), control2: CGPoint(x: centerX + 45, y: rimY + 34))
         path.closeSubpath()
     }
 
     private static let handle = path { path in
         path.move(to: CGPoint(x: centerX + 45, y: rimY + 9))
-        path.addCurve(to: CGPoint(x: centerX + 35, y: rimY + 43),
-                      control1: CGPoint(x: centerX + 78, y: rimY + 2), control2: CGPoint(x: centerX + 70, y: rimY + 42))
+        path.addCurve(
+            to: CGPoint(x: centerX + 35, y: rimY + 43),
+            control1: CGPoint(x: centerX + 78, y: rimY + 2), control2: CGPoint(x: centerX + 70, y: rimY + 42))
     }
 
     private static let saucer = path { path in
@@ -266,8 +273,9 @@ package final class TeacupView: NSView {
 
     private static let dome = path { path in
         path.move(to: CGPoint(x: centerX - 46, y: rimY - 1))
-        path.addCurve(to: CGPoint(x: centerX + 46, y: rimY - 1),
-                      control1: CGPoint(x: centerX - 34, y: rimY - 23), control2: CGPoint(x: centerX + 34, y: rimY - 23))
+        path.addCurve(
+            to: CGPoint(x: centerX + 46, y: rimY - 1),
+            control1: CGPoint(x: centerX - 34, y: rimY - 23), control2: CGPoint(x: centerX + 34, y: rimY - 23))
         path.closeSubpath()
         path.addEllipse(in: CGRect(x: centerX - 6, y: rimY - 27, width: 12, height: 11))
     }

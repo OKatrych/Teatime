@@ -127,8 +127,10 @@ final class PanelButton: NSButton {
     private var isPressed = false { didSet { alphaValue = isPressed ? 0.7 : 1 } }
 
     /// The hint says more than the title. It is the tooltip and what VoiceOver reads.
-    init(_ look: Look, _ title: String = "", symbol: String? = nil, fill: Fill = .faint, hint: String? = nil,
-         onClick: @escaping () -> Void) {
+    init(
+        _ look: Look, _ title: String = "", symbol: String? = nil, fill: Fill = .faint, hint: String? = nil,
+        onClick: @escaping () -> Void
+    ) {
         self.look = look
         self.fill = fill
         self.onClick = onClick
@@ -146,16 +148,18 @@ final class PanelButton: NSButton {
             toolTip = hint
         }
         font = look == .icon ? .systemFont(ofSize: 14, weight: .medium) : .body(.semibold)
-        contentTintColor = switch fill {
-        case .faint: look == .icon ? .dim : .labelColor
-        case .accent: .white
-        case .ink: .windowBackgroundColor
-        }
-        let height: CGFloat = switch look {
-        case .icon, .chip: 28
-        case .tile: 44
-        case .pill: 40
-        }
+        contentTintColor =
+            switch fill {
+            case .faint: look == .icon ? .dim : .labelColor
+            case .accent: .white
+            case .ink: .windowBackgroundColor
+            }
+        let height: CGFloat =
+            switch look {
+            case .icon, .chip: 28
+            case .tile: 44
+            case .pill: 40
+            }
         heightAnchor.constraint(equalToConstant: height).isActive = true
         if look == .icon { widthAnchor.constraint(equalToConstant: 28).isActive = true }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
@@ -169,11 +173,12 @@ final class PanelButton: NSButton {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let color: NSColor = switch fill {
-        case .faint: .ink(look == .icon ? (isHovered ? 0.1 : 0) : (isHovered ? 0.15 : 0.09))
-        case .accent: .amber
-        case .ink: .labelColor
-        }
+        let color: NSColor =
+            switch fill {
+            case .faint: .ink(look == .icon ? (isHovered ? 0.1 : 0) : (isHovered ? 0.15 : 0.09))
+            case .accent: .amber
+            case .ink: .labelColor
+            }
         color.setFill()
         outline.fill()
         super.draw(dirtyRect)

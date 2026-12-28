@@ -30,8 +30,9 @@ nonisolated enum Command {
             throw TimedOut()
         }
         let error = (try? errorPipe.fileHandleForReading.readToEnd()) ?? Data()
-        return Output(status: process.terminationStatus,
-                      error: String(decoding: error, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        return Output(
+            status: process.terminationStatus,
+            error: String(decoding: error, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// For tools that wait on the user, such as the administrator prompt.
