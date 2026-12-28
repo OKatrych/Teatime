@@ -167,6 +167,9 @@ final class PanelButton: NSButton {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Otherwise the shape of the symbol changes the size of the button. A flat one made it too low.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
+
     private var outline: NSBezierPath {
         let radius = look == .tile ? 12 : bounds.height / 2
         return NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius)

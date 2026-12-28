@@ -108,7 +108,7 @@ import Testing
         try await expectFit()
     }
 
-    @Test(arguments: [CGVector(dx: -11, dy: 0), CGVector(dx: 11, dy: 0), CGVector(dx: 0, dy: -11), CGVector(dx: 0, dy: 11)])
+    @Test(arguments: [CGVector(dx: -13, dy: 0), CGVector(dx: 13, dy: 0), CGVector(dx: 0, dy: -13), CGVector(dx: 0, dy: 13)])
     func roundButtonsReactInTheWholeCircle(offset: CGVector) async throws {
         try await openPanel()
         // Not a click, because an open menu reads the event queue. See failOnEarlyExit.
