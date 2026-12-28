@@ -55,16 +55,19 @@ struct IconButton: View {
     @State private var isHovered = false
 
     var body: some View {
-        Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(.secondary)
-            .frame(width: 28, height: 28)
-            .background(.primary.opacity(isHovered ? 0.1 : 0), in: .circle)
-            .contentShape(.circle)
-            .onHover { isHovered = $0 }
-            .help(title)
+        Button(action: action) {
+            // The circle belongs to the label, because clicks outside the label do nothing.
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .background(.primary.opacity(isHovered ? 0.1 : 0), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(title)
     }
 }
 
