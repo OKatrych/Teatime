@@ -36,7 +36,10 @@ package final class PanelController: NSObject, NSWindowDelegate {
         let height = NSHostingController(rootView: page)
             .sizeThatFits(in: CGSize(width: PanelView.width, height: 10_000)).height
         let content = page
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { [weak self] in self?.resize(toHeight: $0) }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { [weak self] height in
+                // This runs during layout. Resizing the window right here can grow its content twice.
+                DispatchQueue.main.async { self?.resize(toHeight: height) }
+            }
             .frame(maxHeight: .infinity, alignment: .top)
         let hosting = NSHostingController(rootView: content)
         hosting.sizingOptions = []
