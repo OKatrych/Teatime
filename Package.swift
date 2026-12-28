@@ -14,6 +14,6 @@ let package = Package(
         .target(name: "TeatimeFakes", dependencies: ["TeatimeKit"], swiftSettings: mainActor),
         // Development only: renders the app icon and the README screenshots.
         .executableTarget(name: "teatime-art", dependencies: ["TeatimeKit", "TeatimeFakes"], swiftSettings: mainActor),
-        .testTarget(name: "TeatimeKitTests", dependencies: ["TeatimeKit", "TeatimeFakes"], swiftSettings: mainActor),
+        .testTarget(name: "TeatimeKitTests", dependencies: ["TeatimeKit", "TeatimeFakes", "Teatime"], swiftSettings: mainActor),
     ]
 )

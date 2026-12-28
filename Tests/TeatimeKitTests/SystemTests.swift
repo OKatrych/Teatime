@@ -44,6 +44,25 @@ import Testing
         #expect(exits == 1)
     }
 
+    /// Runs the real guard process. It ends with "all clear", because without that it runs pmset.
+    @Test func lidGuardOutlivesKillallAndObeysAllClear() async throws {
+        final class Anchor {}
+        let guardProcess = Process()
+        guardProcess.executableURL = Bundle(for: Anchor.self).bundleURL.deletingLastPathComponent().appending(path: "Teatime")
+        guardProcess.arguments = [LidGuard.argument]
+        let pipe = Pipe()
+        guardProcess.standardInput = pipe
+        try guardProcess.run()
+        try await Task.sleep(for: .seconds(0.5))
+        guardProcess.terminate()
+        try await Task.sleep(for: .seconds(0.3))
+        #expect(guardProcess.isRunning)
+        try pipe.fileHandleForWriting.write(contentsOf: Data([1]))
+        try await Task.sleep(for: .seconds(0.5))
+        #expect(!guardProcess.isRunning)
+        if !guardProcess.isRunning { #expect(guardProcess.terminationStatus == 0) }
+    }
+
     @Test func sudoersRuleIsValidAndExact() throws {
         let rule = LidSwitch.rule(uid: 501)
         let file = FileManager.default.temporaryDirectory.appending(path: "teatime-\(UUID().uuidString)")

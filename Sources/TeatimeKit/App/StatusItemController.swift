@@ -3,7 +3,7 @@ import Observation
 
 /// The menu bar icon.
 final class StatusItemController {
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let controller: AwakeController
     private let preferences: Preferences
     private let panel: PanelController

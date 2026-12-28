@@ -65,3 +65,10 @@ package final class FakeGuard: LidGuarding {
     package func arm() throws { isArmed = true }
     package func disarm() { isArmed = false }
 }
+
+package struct FakeLoginItem: LoginItemControlling {
+    package init() {}
+    package var isEnabled: Bool { true }
+    package var needsApproval: Bool { false }
+    package func setEnabled(_ enabled: Bool) throws {}
+}

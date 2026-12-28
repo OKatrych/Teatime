@@ -52,4 +52,5 @@ Safety rules live in two places: `AwakeController.begin` refuses to start a sess
 - Every target defaults to `MainActor` isolation. Plain model types are marked `nonisolated`, and callbacks that arrive on the main queue use `MainActor.assumeIsolated`.
 - Symbols shared between targets are `package`, not `public`.
 - A new setting in `Preferences` needs a property with a `didSet` that saves it and a line in `init` that loads it. Defaults other than false or zero go in `register(defaults:)`.
-- `SystemTests` runs the real `caffeinate` and `visudo`. Nothing in the tests runs `pmset` or `sudo`, and it should stay that way.
+- `SystemTests` runs the real `caffeinate`, `visudo` and lid guard process. Nothing in the tests runs `pmset` or `sudo`, and it should stay that way.
+- `PanelTests` clicks through the real icon and panel, so `swift test` needs a logged-in desktop and shows the panel for a few seconds. It finds controls by accessibility label. Never read the event queue there (`NSApp.nextEvent`, `performClick`): that ends the test process early.

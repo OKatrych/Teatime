@@ -4,12 +4,6 @@ import SwiftUI
 import TeatimeFakes
 import TeatimeKit
 
-struct FakeLoginItem: LoginItemControlling {
-    var isEnabled: Bool { true }
-    var needsApproval: Bool { false }
-    func setEnabled(_ enabled: Bool) throws {}
-}
-
 func write(_ image: NSBitmapImageRep, to url: URL) throws {
     try image.representation(using: .png, properties: [:])!.write(to: url)
     print(url.path)
