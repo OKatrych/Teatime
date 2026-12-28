@@ -6,11 +6,12 @@ package enum MenuBarIcon: Hashable {
     case off, light, strong
 
     package init(_ session: Session?) {
-        self = switch session?.brew {
-        case nil: .off
-        case .light: .light
-        case .strong: .strong
-        }
+        self =
+            switch session?.brew {
+            case nil: .off
+            case .light: .light
+            case .strong: .strong
+            }
     }
 
     package var image: NSImage {
@@ -55,7 +56,8 @@ package enum MenuBarIcon: Hashable {
             for x in [6.6, 11.4] {
                 let steam = NSBezierPath()
                 steam.move(to: NSPoint(x: x, y: 12.7))
-                steam.curve(to: NSPoint(x: x, y: 17.2), controlPoint1: NSPoint(x: x - 2, y: 14.3), controlPoint2: NSPoint(x: x + 2, y: 15.6))
+                steam.curve(
+                    to: NSPoint(x: x, y: 17.2), controlPoint1: NSPoint(x: x - 2, y: 14.3), controlPoint2: NSPoint(x: x + 2, y: 15.6))
                 steam.lineWidth = 1.3
                 steam.lineCapStyle = .round
                 steam.stroke()

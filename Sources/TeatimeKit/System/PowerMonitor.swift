@@ -24,9 +24,10 @@ package final class PowerMonitor {
         let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] ?? []
         for source in sources {
             guard let details = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
-                  details[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-                  let current = details[kIOPSCurrentCapacityKey] as? Int,
-                  let maximum = details[kIOPSMaxCapacityKey] as? Int, maximum > 0 else { continue }
+                details[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+                let current = details[kIOPSCurrentCapacityKey] as? Int,
+                let maximum = details[kIOPSMaxCapacityKey] as? Int, maximum > 0
+            else { continue }
             state.batteryLevel = current * 100 / maximum
         }
         return state
@@ -37,9 +38,11 @@ package final class PowerMonitor {
         lastLidClosed = Self.isLidClosed
         let context = Unmanaged.passRetained(self).toOpaque()
 
-        if let source = IOPSNotificationCreateRunLoopSource({ context in
-            PowerMonitor.onMain(context) { $0.powerChanged() }
-        }, context)?.takeRetainedValue() {
+        if let source = IOPSNotificationCreateRunLoopSource(
+            { context in
+                PowerMonitor.onMain(context) { $0.powerChanged() }
+            }, context)?.takeRetainedValue()
+        {
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         }
 
@@ -53,10 +56,12 @@ package final class PowerMonitor {
         IONotificationPortSetDispatchQueue(port, .main)
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
         var notification: io_object_t = 0
-        IOServiceAddInterestNotification(port, root, kIOGeneralInterest, { context, _, _, _ in
-            // Read the lid flag on every message, so the message type doesn't matter.
-            PowerMonitor.onMain(context) { $0.lidMayHaveChanged() }
-        }, context, &notification)
+        IOServiceAddInterestNotification(
+            port, root, kIOGeneralInterest,
+            { context, _, _, _ in
+                // Read the lid flag on every message, so the message type doesn't matter.
+                PowerMonitor.onMain(context) { $0.lidMayHaveChanged() }
+            }, context, &notification)
         IOObjectRelease(root)
     }
 

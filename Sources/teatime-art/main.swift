@@ -15,7 +15,8 @@ func snapshot(_ view: NSView, dark: Bool) -> NSBitmapImageRep {
     backdrop.boxType = .custom
     backdrop.borderWidth = 0
     backdrop.cornerRadius = 26
-    backdrop.fillColor = dark ? NSColor(red: 0.16, green: 0.15, blue: 0.15, alpha: 1) : NSColor(red: 0.96, green: 0.95, blue: 0.94, alpha: 1)
+    backdrop.fillColor =
+        dark ? NSColor(red: 0.16, green: 0.15, blue: 0.15, alpha: 1) : NSColor(red: 0.96, green: 0.95, blue: 0.94, alpha: 1)
     backdrop.contentViewMargins = .zero
     backdrop.contentView = view
     let margin = NSView(frame: backdrop.frame.insetBy(dx: -1, dy: -1))
@@ -48,24 +49,28 @@ func hideDoubledText(in view: NSView) {
 func capture(_ view: NSView, scale: CGFloat) -> NSBitmapImageRep {
     hideDoubledText(in: view)
     let size = view.bounds.size
-    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
-                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let image = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     image.size = size
     view.cacheDisplay(in: view.bounds, to: image)
     return image
 }
 
 func renderScreens(to folder: URL) throws {
-    func scene(_ name: String, dark: Bool, page: PanelView.Page = .main, lid: FakeLid = FakeLid(),
-               power: PowerState = PowerState(onBattery: true, batteryLevel: 84),
-               setUp: (AwakeController, Preferences) -> Void = { _, _ in }) throws {
+    func scene(
+        _ name: String, dark: Bool, page: PanelView.Page = .main, lid: FakeLid = FakeLid(),
+        power: PowerState = PowerState(onBattery: true, batteryLevel: 84),
+        setUp: (AwakeController, Preferences) -> Void = { _, _ in }
+    ) throws {
         let suite = "teatime-art"
         UserDefaults().removePersistentDomain(forName: suite)
         let preferences = Preferences(UserDefaults(suiteName: suite)!)
-        let controller = AwakeController(preferences: preferences, blocker: FakeBlocker(),
-                                         lid: lid,
-                                         lidGuard: FakeGuard(), power: power)
+        let controller = AwakeController(
+            preferences: preferences, blocker: FakeBlocker(),
+            lid: lid,
+            lidGuard: FakeGuard(), power: power)
         setUp(controller, preferences)
         let view = PanelView(controller: controller, preferences: preferences, loginItem: FakeLoginItem(), page: page)
         try write(snapshot(view, dark: dark), to: folder.appending(path: "\(name)-\(dark ? "dark" : "light").png"))
@@ -120,8 +125,11 @@ struct AppIcon: View {
     var body: some View {
         // Apple's icon grid: an 824 point tile on a 1024 point canvas.
         RoundedRectangle(cornerRadius: 185, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.17, green: 0.42, blue: 0.35), Color(red: 0.06, green: 0.20, blue: 0.18)],
-                                 startPoint: .top, endPoint: .bottom))
+            .fill(
+                LinearGradient(
+                    colors: [Color(red: 0.17, green: 0.42, blue: 0.35), Color(red: 0.06, green: 0.20, blue: 0.18)],
+                    startPoint: .top, endPoint: .bottom)
+            )
             .overlay {
                 Image(decorative: cup.cgImage!, scale: 1)
                     .interpolation(.high)

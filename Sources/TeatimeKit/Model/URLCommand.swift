@@ -11,7 +11,8 @@ package nonisolated enum URLCommand: Equatable {
 
     package init?(_ url: URL) {
         guard url.scheme?.lowercased() == "teatime",
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+            let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return nil }
         // Accept both teatime:///toggle and teatime://toggle.
         let host = parts.host ?? ""
         let action = host.isEmpty ? parts.path.trimmingCharacters(in: ["/"]) : host
@@ -28,7 +29,8 @@ package nonisolated enum URLCommand: Equatable {
                 case "seconds", "minutes", "hours":
                     let unit = ["seconds": 1.0, "minutes": 60, "hours": 3600][item.name.lowercased()]!
                     guard let amount = Double(value), amount > 0,
-                          amount * unit <= Self.longestSession else { return nil }
+                        amount * unit <= Self.longestSession
+                    else { return nil }
                     steep = .seconds((amount * unit).rounded(.up))
                 case "mode":
                     guard let mode = Brew(rawValue: value.lowercased()) else { return nil }

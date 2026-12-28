@@ -1,6 +1,7 @@
 import Foundation
 import TeatimeFakes
 import Testing
+
 @testable import TeatimeKit
 
 @Suite struct AwakeControllerTests {
@@ -21,8 +22,9 @@ import Testing
     }
 
     func makeController(power: PowerState = PowerState(batteryLevel: 80)) -> AwakeController {
-        AwakeController(preferences: preferences, blocker: blocker, lid: lid, lidGuard: lidGuard,
-                        power: power, now: { [clock] in clock.now })
+        AwakeController(
+            preferences: preferences, blocker: blocker, lid: lid, lidGuard: lidGuard,
+            power: power, now: { [clock] in clock.now })
     }
 
     // MARK: Light
@@ -54,8 +56,9 @@ import Testing
     }
 
     @Test func realTimerFires() async throws {
-        let controller = AwakeController(preferences: preferences, blocker: blocker, lid: lid,
-                                         lidGuard: lidGuard, power: PowerState())
+        let controller = AwakeController(
+            preferences: preferences, blocker: blocker, lid: lid,
+            lidGuard: lidGuard, power: PowerState())
         controller.start(.seconds(1), brew: .light)
         try await Task.sleep(for: .seconds(1.5))
         #expect(controller.lastStop == .timerEnded)

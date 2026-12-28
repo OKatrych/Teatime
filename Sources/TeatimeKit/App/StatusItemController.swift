@@ -57,11 +57,12 @@ final class StatusItemController {
             button.title = ""
         }
 
-        let status = switch session?.brew {
-        case nil: "Teatime is off"
-        case .light: "Teatime is on"
-        case .strong: "Teatime is on, also with the lid closed"
-        }
+        let status =
+            switch session?.brew {
+            case nil: "Teatime is off"
+            case .light: "Teatime is on"
+            case .strong: "Teatime is on, also with the lid closed"
+            }
         button.toolTip = status
         button.setAccessibilityLabel(status)
     }

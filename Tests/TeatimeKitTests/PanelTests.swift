@@ -1,6 +1,7 @@
 import AppKit
 import TeatimeFakes
 import Testing
+
 @testable import TeatimeKit
 
 /// Clicks through the real menu bar icon and panel. Only the parts that would change the Mac
@@ -30,8 +31,9 @@ import Testing
         NSApplication.shared.setActivationPolicy(.accessory)
 
         let preferences = preferences
-        let controller = AwakeController(preferences: preferences, blocker: blocker, lid: lid, lidGuard: FakeGuard(),
-                                         power: PowerState(batteryLevel: 80))
+        let controller = AwakeController(
+            preferences: preferences, blocker: blocker, lid: lid, lidGuard: FakeGuard(),
+            power: PowerState(batteryLevel: 80))
         self.controller = controller
         panel = PanelController(
             content: { PanelView(controller: controller, preferences: preferences, loginItem: FakeLoginItem()) },
@@ -272,9 +274,11 @@ extension PanelTests {
     private func click(at point: CGPoint) throws {
         let window = try #require(window)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            window.sendEvent(try #require(NSEvent.mouseEvent(
-                with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            window.sendEvent(
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         }
     }
 
@@ -289,10 +293,11 @@ extension PanelTests {
 
     private func press(_ key: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) throws {
         let window = try #require(window)
-        let event = try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
-            isARepeat: false, keyCode: code))
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: false, keyCode: code))
         if modifiers.isEmpty { window.sendEvent(event) } else { #expect(window.performKeyEquivalent(with: event)) }
     }
 

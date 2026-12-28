@@ -6,8 +6,10 @@ package nonisolated struct PowerState: Equatable, Sendable {
     package var lowPowerMode = false
     package var isOverheating = false
 
-    package init(onBattery: Bool = false, batteryLevel: Int? = nil,
-                 lowPowerMode: Bool = false, isOverheating: Bool = false) {
+    package init(
+        onBattery: Bool = false, batteryLevel: Int? = nil,
+        lowPowerMode: Bool = false, isOverheating: Bool = false
+    ) {
         self.onBattery = onBattery
         self.batteryLevel = batteryLevel
         self.lowPowerMode = lowPowerMode

@@ -15,8 +15,10 @@ package final class PanelView: NSView {
     private let loginItem: any LoginItemControlling
     private var page: PageView
 
-    package init(controller: AwakeController, preferences: Preferences,
-                 loginItem: any LoginItemControlling, page: Page = .main) {
+    package init(
+        controller: AwakeController, preferences: Preferences,
+        loginItem: any LoginItemControlling, page: Page = .main
+    ) {
         self.controller = controller
         self.preferences = preferences
         self.loginItem = loginItem
@@ -32,10 +34,12 @@ package final class PanelView: NSView {
     package override var isFlipped: Bool { true }
 
     private func add(_ page: Page) -> PageView {
-        let view: PageView = switch page {
-        case .main: MainPage(controller: controller, preferences: preferences) { [weak self] in self?.show(.settings) }
-        case .settings: SettingsPage(controller: controller, preferences: preferences, loginItem: loginItem) { [weak self] in self?.show(.main) }
-        }
+        let view: PageView =
+            switch page {
+            case .main: MainPage(controller: controller, preferences: preferences) { [weak self] in self?.show(.settings) }
+            case .settings:
+                SettingsPage(controller: controller, preferences: preferences, loginItem: loginItem) { [weak self] in self?.show(.main) }
+            }
         view.onContentChange = { [weak self] in self?.contentChanged() }
         view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(view)
@@ -160,10 +164,14 @@ private final class MainPage: PageView {
     private var secondTimer: Timer?
 
     private let endTime = TimeField()
-    private lazy var lidSwitch = SwitchRow("Also with the lid closed", "Keep your Mac on a desk, not in a bag.",
-                                           width: Self.contentWidth) { [controller] in controller.select($0 ? .strong : .light) }
-    private lazy var screenSwitch = SwitchRow("Let the screen turn off", "Good for downloads and long jobs.",
-                                              width: Self.contentWidth) { [preferences, controller] in
+    private lazy var lidSwitch = SwitchRow(
+        "Also with the lid closed", "Keep your Mac on a desk, not in a bag.",
+        width: Self.contentWidth
+    ) { [controller] in controller.select($0 ? .strong : .light) }
+    private lazy var screenSwitch = SwitchRow(
+        "Let the screen turn off", "Good for downloads and long jobs.",
+        width: Self.contentWidth
+    ) { [preferences, controller] in
         preferences.letsDisplaySleep = $0
         controller.displayPreferenceChanged()
     }
@@ -171,7 +179,8 @@ private final class MainPage: PageView {
     private lazy var moreMenu = makeMoreMenu()
     private lazy var moreButton: PanelButton = PanelButton(.icon, symbol: "ellipsis", hint: "Settings and Quit") { [weak self] in
         guard let self else { return }
-        moreMenu.popUp(positioning: nil, at: NSPoint(x: moreButton.bounds.maxX - moreMenu.size.width, y: moreButton.bounds.maxY + 4), in: moreButton)
+        moreMenu.popUp(
+            positioning: nil, at: NSPoint(x: moreButton.bounds.maxX - moreMenu.size.width, y: moreButton.bounds.maxY + 4), in: moreButton)
     }
 
     private var brew: Brew { controller.session?.brew ?? preferences.brew }
@@ -209,7 +218,8 @@ private final class MainPage: PageView {
         endTime.datePickerElements = .hourMinute
         endTime.spoken.setAccessibilityLabel("Until a set time")
         // The first half hour that is at least an hour away.
-        endTime.dateValue = Date(timeIntervalSinceReferenceDate: ((Date.now.timeIntervalSinceReferenceDate + 3600) / 1800).rounded(.up) * 1800)
+        endTime.dateValue = Date(
+            timeIntervalSinceReferenceDate: ((Date.now.timeIntervalSinceReferenceDate + 3600) / 1800).rounded(.up) * 1800)
         endTime.onReturn = { [weak self] in self?.startUntilEndTime() }
 
         observe { [weak self] in self?.render() }
@@ -246,11 +256,12 @@ private final class MainPage: PageView {
         layout = next
 
         section?.removeFromSuperview()
-        let section = switch next {
-        case .times: makeTimes()
-        case .running(let canExtend): makeRunning(canExtend: canExtend)
-        case .notice(let problem, let isAsking): makeNotice(problem, isAsking: isAsking)
-        }
+        let section =
+            switch next {
+            case .times: makeTimes()
+            case .running(let canExtend): makeRunning(canExtend: canExtend)
+            case .notice(let problem, let isAsking): makeNotice(problem, isAsking: isAsking)
+            }
         self.section = section
         pin(section)
         section.topAnchor.constraint(equalTo: head.bottomAnchor, constant: 14).isActive = true
@@ -297,8 +308,9 @@ private final class MainPage: PageView {
         // Runs every second, but the text rarely changes.
         if title.stringValue != newTitle { title.stringValue = newTitle }
         if detail.stringValue != newDetail { detail.stringValue = newDetail }
-        cup.show(level: session?.fractionLeft(at: .now) ?? 0,
-                 isStrong: brew == .strong && controller.problem != .needsPermission)
+        cup.show(
+            level: session?.fractionLeft(at: .now) ?? 0,
+            isStrong: brew == .strong && controller.problem != .needsPermission)
     }
 
     private var status: (title: String, detail: String) {
@@ -310,7 +322,8 @@ private final class MainPage: PageView {
             return ("Teatime is off", "Your Mac sleeps as usual.")
         }
         guard let end = session.endsAt else { return ("Awake", "Until you stop it") }
-        let time = Calendar.current.isDateInToday(end)
+        let time =
+            Calendar.current.isDateInToday(end)
             ? end.formatted(date: .omitted, time: .shortened)
             : end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
         return ("Awake until \(time)", "\(Self.timeLeft(until: end)) left")
@@ -342,8 +355,10 @@ private final class MainPage: PageView {
         let tiles = Self.presets.map { minutes in
             let isLast = minutes == preferences.minutes
             let title = minutes == 0 ? "No limit" : minutes < 60 ? "\(minutes) min" : Self.wide(minutes)
-            let tile = PanelButton(.tile, title, fill: isLast ? .accent : .faint,
-                                   hint: minutes == 0 ? "Keep awake until you stop it" : "Keep awake for \(Self.wide(minutes))") { [weak self] in
+            let tile = PanelButton(
+                .tile, title, fill: isLast ? .accent : .faint,
+                hint: minutes == 0 ? "Keep awake until you stop it" : "Keep awake for \(Self.wide(minutes))"
+            ) { [weak self] in
                 self?.start(minutes)
             }
             if isLast { tile.keyEquivalent = "\r" }
@@ -415,9 +430,11 @@ private final class MainPage: PageView {
 
         switch problem {
         case .needsPermission:
-            let facts = [("thermometer.high", "A closed Mac can overheat in a bag."),
-                         ("battery.25percent", "Teatime stops at \(preferences.batteryLimit)% battery."),
-                         ("lock", "An administrator approves this once.")].map { name, fact in
+            let facts = [
+                ("thermometer.high", "A closed Mac can overheat in a bag."),
+                ("battery.25percent", "Teatime stops at \(preferences.batteryLimit)% battery."),
+                ("lock", "An administrator approves this once."),
+            ].map { name, fact in
                 let icon = symbol(name, .systemFont(ofSize: 17), .amberSymbol)
                 icon.widthAnchor.constraint(equalToConstant: 26).isActive = true
                 let row = stack(.horizontal, spacing: 10, [icon, label(fact)])
@@ -427,17 +444,20 @@ private final class MainPage: PageView {
             let question = label("Stay awake with the lid closed?", .title(), width: Self.contentWidth)
             let content = stack(.vertical, spacing: 4, [question] + facts)
             content.alignment = .leading
-            return Self.notice(content, isCentered: false, [
-                button("Not Now") { [controller] in controller.select(.light) },
-                mainButton("Allow…") { await $0.allowStrong() },
-            ])
+            return Self.notice(
+                content, isCentered: false,
+                [
+                    button("Not Now") { [controller] in controller.select(.light) },
+                    mainButton("Allow…") { await $0.allowStrong() },
+                ])
         case .batteryTooLow:
             return Self.notice("battery.25percent", "Battery too low", "To stay awake with the lid closed, plug in your Mac.", [ok])
         case .tooHot:
             return Self.notice("thermometer.high", "Your Mac is too hot", "To stay awake with the lid closed, let it cool down.", [ok])
         case .couldNotRestoreSleep:
-            return Self.notice("exclamationmark.triangle", "Sleep is still off", "Don't put your Mac in a bag yet.",
-                               [mainButton("Try Again") { await $0.restoreSleep() }])
+            return Self.notice(
+                "exclamationmark.triangle", "Sleep is still off", "Don't put your Mac in a bag yet.",
+                [mainButton("Try Again") { await $0.restoreSleep() }])
         case .failed(let message):
             return Self.notice("exclamationmark.triangle", "That didn't work", message, [ok])
         case nil:
@@ -445,8 +465,9 @@ private final class MainPage: PageView {
                 self?.ignoresOtherApp = true
                 self?.render()
             }
-            return Self.notice("moon.zzz", "Another app turned sleep off", "Your Mac stays awake, even with the lid closed.",
-                               [notNow, mainButton("Turn Sleep On") { await $0.restoreSleep() }])
+            return Self.notice(
+                "moon.zzz", "Another app turned sleep off", "Your Mac stays awake, even with the lid closed.",
+                [notNow, mainButton("Turn Sleep On") { await $0.restoreSleep() }])
         }
     }
 
@@ -472,15 +493,23 @@ private final class MainPage: PageView {
         }
         let space = NSLayoutGuide()
         notice.addLayoutGuide(space)
-        NSLayoutConstraint.activate([
-            notice.widthAnchor.constraint(equalToConstant: contentWidth),
-            notice.heightAnchor.constraint(equalToConstant: height - 32 - smallHeadHeight - 14),
-            row.bottomAnchor.constraint(equalTo: notice.bottomAnchor),
-            space.topAnchor.constraint(equalTo: notice.topAnchor),
-            space.bottomAnchor.constraint(equalTo: row.topAnchor),
-        ] + (isCentered
-            ? [content.centerXAnchor.constraint(equalTo: notice.centerXAnchor), content.centerYAnchor.constraint(equalTo: space.centerYAnchor)]
-            : [content.leadingAnchor.constraint(equalTo: notice.leadingAnchor), content.topAnchor.constraint(equalTo: notice.topAnchor)]))
+        NSLayoutConstraint.activate(
+            [
+                notice.widthAnchor.constraint(equalToConstant: contentWidth),
+                notice.heightAnchor.constraint(equalToConstant: height - 32 - smallHeadHeight - 14),
+                row.bottomAnchor.constraint(equalTo: notice.bottomAnchor),
+                space.topAnchor.constraint(equalTo: notice.topAnchor),
+                space.bottomAnchor.constraint(equalTo: row.topAnchor),
+            ]
+                + (isCentered
+                    ? [
+                        content.centerXAnchor.constraint(equalTo: notice.centerXAnchor),
+                        content.centerYAnchor.constraint(equalTo: space.centerYAnchor),
+                    ]
+                    : [
+                        content.leadingAnchor.constraint(equalTo: notice.leadingAnchor),
+                        content.topAnchor.constraint(equalTo: notice.topAnchor),
+                    ]))
         return notice
     }
 

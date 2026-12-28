@@ -46,8 +46,9 @@ package final class PanelController: NSObject, NSWindowDelegate {
         blur.material = .popover
         blur.state = .active
         blur.maskImage = Self.mask
-        let panel = MenuPanel(contentRect: frame(height: content.frame.height), styleMask: [.borderless, .nonactivatingPanel],
-                              backing: .buffered, defer: false)
+        let panel = MenuPanel(
+            contentRect: frame(height: content.frame.height), styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: false)
         panel.contentView = blur
         content.frame = blur.bounds
         content.autoresizingMask = [.width, .height]

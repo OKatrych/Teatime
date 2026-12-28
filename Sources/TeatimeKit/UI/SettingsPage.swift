@@ -6,14 +6,17 @@ final class SettingsPage: PageView {
     private let loginItem: any LoginItemControlling
 
     private lazy var opensAtLogin = SwitchRow("Open at login", width: Self.rowWidth) { [weak self] in self?.setOpensAtLogin($0) }
-    private lazy var startsWithExternalDisplay = SwitchRow("Turn on when you connect a display",
-                                                           "Teatime turns off when you disconnect the display.",
-                                                           width: Self.rowWidth) { [preferences, controller] in
+    private lazy var startsWithExternalDisplay = SwitchRow(
+        "Turn on when you connect a display",
+        "Teatime turns off when you disconnect the display.",
+        width: Self.rowWidth
+    ) { [preferences, controller] in
         preferences.startsWithExternalDisplay = $0
         controller.externalDisplayPreferenceChanged()
     }
     private let batteryLimit = label("", .monospacedDigitSystemFont(ofSize: 13, weight: .regular), .dim)
-    private lazy var batterySlider = LimitSlider(preferences.batteryLimit, in: Preferences.batteryLimitRange) { [preferences, controller] limit, isDone in
+    private lazy var batterySlider = LimitSlider(preferences.batteryLimit, in: Preferences.batteryLimitRange) {
+        [preferences, controller] limit, isDone in
         preferences.batteryLimit = limit
         if isDone { controller.limitsChanged() }
     }
@@ -22,8 +25,10 @@ final class SettingsPage: PageView {
     private lazy var showsTimeInMenuBar = SwitchRow("Show time left in the menu bar", width: Self.rowWidth) { [preferences] in
         preferences.showsTimeInMenuBar = $0
     }
-    private lazy var clickToggles = SwitchRow("Click the icon to start and stop", "With this on, right-click opens the panel.",
-                                              width: Self.rowWidth) { [preferences] in preferences.clickToggles = $0 }
+    private lazy var clickToggles = SwitchRow(
+        "Click the icon to start and stop", "With this on, right-click opens the panel.",
+        width: Self.rowWidth
+    ) { [preferences] in preferences.clickToggles = $0 }
 
     init(controller: AwakeController, preferences: Preferences, loginItem: any LoginItemControlling, goBack: @escaping () -> Void) {
         self.controller = controller
@@ -90,7 +95,9 @@ final class SettingsPage: PageView {
     }
 
     private func makePermissionRow() -> NSView {
-        let text = stack(.vertical, spacing: 1, [label("Lid permission"), label("Needed to stay awake with the lid closed.", .caption, .dim, width: 170)])
+        let text = stack(
+            .vertical, spacing: 1,
+            [label("Lid permission"), label("Needed to stay awake with the lid closed.", .caption, .dim, width: 170)])
         text.alignment = .leading
         let row = Self.row([text, removeButton])
         row.heightAnchor.constraint(equalTo: text.heightAnchor, constant: 14).isActive = true
