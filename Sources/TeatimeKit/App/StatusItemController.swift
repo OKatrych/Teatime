@@ -7,7 +7,7 @@ final class StatusItemController {
     private let controller: AwakeController
     private let preferences: Preferences
     private let panel: PanelController
-    private var minuteTimer: Timer?
+    private var minuteTimer: DispatchSourceTimer?
 
     init(controller: AwakeController, preferences: Preferences, panel: PanelController) {
         self.controller = controller
@@ -49,18 +49,10 @@ final class StatusItemController {
         let session = controller.session
         button.image = MenuBarIcon(session).image
 
-        minuteTimer?.invalidate()
+        minuteTimer?.cancel()
         minuteTimer = nil
         if preferences.showsTimeInMenuBar, let end = session?.endsAt {
-            button.title = " " + Self.timeLeft(until: end, now: .now)
-            let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.item.button?.title = " " + Self.timeLeft(until: end, now: .now)
-                }
-            }
-            timer.tolerance = 3
-            RunLoop.main.add(timer, forMode: .common)
-            minuteTimer = timer
+            showTimeLeft(until: end, now: .now)
         } else {
             button.title = ""
         }
@@ -74,9 +66,33 @@ final class StatusItemController {
         button.setAccessibilityLabel(status)
     }
 
-    /// Rounds up, so the last minute reads "1m" and not "0m".
+    private func showTimeLeft(until end: Date, now: Date) {
+        item.button?.title = " " + Self.timeLeft(until: end, now: now)
+        guard let next = Self.nextChange(until: end, now: now) else { return }
+        // Wall-clock time, so the number is right again as soon as the Mac wakes up.
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(wallDeadline: .now() + next.timeIntervalSinceNow)
+        timer.setEventHandler { [weak self] in
+            // If the timer is a moment early, the old number must not stay for another minute.
+            MainActor.assumeIsolated { self?.showTimeLeft(until: end, now: max(.now, next)) }
+        }
+        timer.activate()
+        minuteTimer = timer
+    }
+
     nonisolated static func timeLeft(until end: Date, now: Date) -> String {
-        let minutes = max(Int((end.timeIntervalSince(now) / 60).rounded(.up)), 0)
+        let minutes = minutesLeft(until: end, now: now)
         return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
+    }
+
+    /// When timeLeft(until:now:) gets a new value. Nil in the last minute.
+    nonisolated static func nextChange(until end: Date, now: Date) -> Date? {
+        let minutes = minutesLeft(until: end, now: now)
+        return minutes > 1 ? end.addingTimeInterval(TimeInterval(minutes - 1) * -60) : nil
+    }
+
+    /// Rounds up, so the last minute reads "1m" and not "0m".
+    private nonisolated static func minutesLeft(until end: Date, now: Date) -> Int {
+        max(Int((end.timeIntervalSince(now) / 60).rounded(.up)), 0)
     }
 }

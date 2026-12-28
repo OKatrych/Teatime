@@ -67,6 +67,29 @@ import Testing
         #expect(window == nil)
     }
 
+    @Test func theIconChangesItsTimeOnTheMinute() async throws {
+        preferences.showsTimeInMenuBar = true
+        controller.start(.seconds(61.5), brew: .light)
+        let end = try #require(controller.session?.endsAt)
+        try await expect { self.statusItem.item.button?.title == " 2m" }
+        try await expect { self.statusItem.item.button?.title == " 1m" }
+        #expect(abs(end.timeIntervalSinceNow - 60) < 0.3)
+    }
+
+    @Test(arguments: [59.9, 60, 60.1, 119.7, 3600, 3661.3, 17_999.99])
+    func theNextChangeIsWhenTheTextChanges(secondsLeft: TimeInterval) {
+        let now = Date.now
+        let end = now.addingTimeInterval(secondsLeft)
+        let text = StatusItemController.timeLeft(until: end, now: now)
+        guard let next = StatusItemController.nextChange(until: end, now: now) else {
+            #expect(text == "1m")
+            return
+        }
+        #expect(next > now)
+        #expect(StatusItemController.timeLeft(until: end, now: next.addingTimeInterval(-0.01)) == text)
+        #expect(StatusItemController.timeLeft(until: end, now: next) != text)
+    }
+
     @Test func everyPageFitsThePanel() async throws {
         try await openPanel()
         try await expectFit()
